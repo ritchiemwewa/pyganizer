@@ -10,9 +10,7 @@ from tempfile import gettempdir
 import httpx
 from rich.status import Status
 
-from . import metadata
-
-CACHE_FILE = Path(gettempdir()) / "bugpipe_update_check.json"
+CACHE_FILE = Path(gettempdir()) / "pyganizer_update_check.json"
 CACHE_TTL = 3600
 
 
@@ -91,8 +89,8 @@ def standard_release(version: str) -> bool:
 
 
 def check(
-    package_name: str = metadata.pkg_name,
-    package_version: str = metadata.version,
+    package_name: str,
+    package_version: str,
     status: Status | None = None,
 ):
     """Print a notice when PyPI has a newer version.

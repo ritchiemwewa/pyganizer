@@ -15,16 +15,15 @@ from ..api.models import (
     IssueUpdate,
     IssueUpdatesResult,
     Priority,
-    Results,
     SearchResult,
     Severity,
     Status,
 )
 
-_RESPONSE_PREFIX = re.compile(r"^\)\]\}'(\\n|\r?\n)")
+RESPONSE_PREFIX = re.compile(r"^\)\]\}'(\\n|\r?\n)")
 
 
-def __strip_response_prefix(raw_text: str) -> str:
+def strip_response_prefix(*, raw_text: str) -> str:
     """
     Remove the )]}' anti-XSSI prefix that the API prepends to all JSON responses.
 
@@ -32,10 +31,10 @@ def __strip_response_prefix(raw_text: str) -> str:
     :return: The response body with the prefix stripped, ready for json.loads().
     """
 
-    return _RESPONSE_PREFIX.sub("", raw_text, count=1)
+    return RESPONSE_PREFIX.sub("", raw_text, count=1)
 
 
-def __parse_json_response(raw_text: str) -> Any:
+def parse_json_response(*, raw_text: str) -> Any:
     """
     Strip the anti-XSSI prefix and parse the JSON body.
 
@@ -43,10 +42,10 @@ def __parse_json_response(raw_text: str) -> Any:
     :return: The parsed JSON (usually a nested list).
     """
 
-    return json.loads(__strip_response_prefix(raw_text))
+    return json.loads(strip_response_prefix(raw_text=raw_text))
 
 
-def __get(array: Any, *indices: int, default=None) -> Any:
+def safe_get(array: Any, *indices: int, default=None) -> Any:
     """
     Safely traverse nested arrays/lists by index.
 
@@ -65,7 +64,7 @@ def __get(array: Any, *indices: int, default=None) -> Any:
     return current
 
 
-def __parse_timestamp(raw_timestamp: Any) -> datetime | None:
+def parse_timestamp(*, raw_timestamp: Any) -> datetime | None:
     """
     Parse a [seconds, nanos] timestamp array into a UTC datetime.
 
@@ -87,7 +86,7 @@ def __parse_timestamp(raw_timestamp: Any) -> datetime | None:
         return None
 
 
-def __parse_email(user_array: Any) -> str | None:
+def parse_email(*, user_array: Any) -> str | None:
     """
     Extract an email address from a user field array.
 
@@ -106,7 +105,7 @@ def __parse_email(user_array: Any) -> str | None:
     return None
 
 
-def __parse_ccs(raw_ccs: Any) -> list[str]:
+def parse_ccs(*, raw_ccs: Any) -> list[str]:
     """
     Parse a CC list where each entry is a user array like [null, "email", type].
 
@@ -116,10 +115,10 @@ def __parse_ccs(raw_ccs: Any) -> list[str]:
 
     if not raw_ccs or not isinstance(raw_ccs, list):
         return []
-    return [email for entry in raw_ccs if (email := __parse_email(entry))]
+    return [email for entry in raw_ccs if (email := parse_email(user_array=entry))]
 
 
-def __parse_int_list(raw_list: Any) -> list[int]:
+def parse_integers(*, raw_list: Any) -> list[int]:
     """
     Extract integers from a list, ignoring non-int values.
 
@@ -132,7 +131,7 @@ def __parse_int_list(raw_list: Any) -> list[int]:
     return [item for item in raw_list if isinstance(item, int)]
 
 
-def __parse_custom_field_values(raw_field_entries: Any) -> dict[str, Any]:
+def parse_custom_field_values(*, raw_field_entries: Any) -> dict[str, Any]:
     """
     Parse custom field value entries from the issue details array at [2][14].
 
@@ -153,7 +152,7 @@ def __parse_custom_field_values(raw_field_entries: Any) -> dict[str, Any]:
     if not raw_field_entries or not isinstance(raw_field_entries, list):
         return {}
 
-    parsed_fields: dict[str, Any] = {}
+    parsed_fields = {}
     for entry in raw_field_entries:
         if not isinstance(entry, list) or len(entry) < 1:
             continue
@@ -161,16 +160,16 @@ def __parse_custom_field_values(raw_field_entries: Any) -> dict[str, Any]:
         field_id = entry[0]
         field_name = CUSTOM_FIELD_IDS.get(field_id, f"field_{field_id}")
 
-        display_string = __get(entry, 9)
+        display_string = safe_get(entry, 9)
 
         # Numeric value at index 4.
-        numeric_value = __get(entry, 4)
+        numeric_value = safe_get(entry, 4)
         if isinstance(numeric_value, (int, float)):
             parsed_fields[field_name] = numeric_value
             continue
 
         for index in (5, 7):
-            values = __get(entry, index)
+            values = safe_get(entry, index)
             if not isinstance(values, list):
                 continue
             flat_values = []
@@ -189,7 +188,7 @@ def __parse_custom_field_values(raw_field_entries: Any) -> dict[str, Any]:
     return parsed_fields
 
 
-def __parse_issue_from_entry(raw_entry: list) -> Issue:
+def parse_issue_from_entry(*, raw_entry: list) -> Issue:
     """
     Parse a single issue from the 48-element array format used across all endpoints.
 
@@ -236,47 +235,47 @@ def __parse_issue_from_entry(raw_entry: list) -> Issue:
     :return: A fully populated Issue dataclass.
     """
 
-    issue_id = __get(raw_entry, 1, default=0)
-    details = __get(raw_entry, 2, default=[]) or []
+    issue_id = safe_get(raw_entry, 1, default=0)
+    details = safe_get(raw_entry, 2, default=[]) or []
 
     # --- Details array fields ---
-    component_id = __get(details, 0)
-    issue_type_detail = __get(details, 1)
-    status_value = __get(details, 2, default=1)
-    priority_raw = __get(details, 3, default=3)  # 1-indexed: P0=1, P1=2, ...
+    component_id = safe_get(details, 0)
+    issue_type_detail = safe_get(details, 1)
+    status_value = safe_get(details, 2, default=1)
+    priority_raw = safe_get(details, 3, default=3)  # 1-indexed: P0=1, P1=2, ...
     # Convert 1-indexed API priority to 0-indexed enum (P0=0, P1=1, ...)
     priority_value = (priority_raw - 1) if isinstance(priority_raw, int) else 2
-    severity_raw = __get(details, 4)  # 1-indexed: S0=1, S1=2, ...
-    title = __get(details, 5, default="") or ""
-    reporter_array = __get(details, 6)
-    verifier_array = __get(details, 7)
-    ccs_array = __get(details, 9)
-    hotlist_ids_array = __get(details, 13)
-    custom_field_entries = __get(details, 14)
-    found_in_raw = __get(details, 16)
-    in_prod_raw = __get(details, 19)
-    duplicate_ids_array = __get(details, 21)
-    collaborators_array = __get(details, 30)
+    severity_raw = safe_get(details, 4)  # 1-indexed: S0=1, S1=2, ...
+    title = safe_get(details, 5, default="") or ""
+    reporter_array = safe_get(details, 6)
+    verifier_array = safe_get(details, 7)
+    ccs_array = safe_get(details, 9)
+    hotlist_ids_array = safe_get(details, 13)
+    custom_field_entries = safe_get(details, 14)
+    found_in_raw = safe_get(details, 16)
+    in_prod_raw = safe_get(details, 19)
+    duplicate_ids_array = safe_get(details, 21)
+    collaborators_array = safe_get(details, 30)
 
     # --- Top-level fields ---
-    created_timestamp = __get(raw_entry, 4)
-    modified_timestamp = __get(raw_entry, 5)
-    verified_timestamp = __get(raw_entry, 6)
-    last_activity_timestamp = __get(raw_entry, 34)
-    star_count = __get(raw_entry, 9, default=0)
+    created_timestamp = safe_get(raw_entry, 4)
+    modified_timestamp = safe_get(raw_entry, 5)
+    verified_timestamp = safe_get(raw_entry, 6)
+    last_activity_timestamp = safe_get(raw_entry, 34)
+    star_count = safe_get(raw_entry, 9, default=0)
     if not isinstance(star_count, int):
         star_count = 0
-    comment_count = __get(raw_entry, 11, default=0) or 0
-    owner_array = __get(raw_entry, 13)
-    blocking_ids_array = __get(raw_entry, 36)
-    body_array = __get(raw_entry, 43)
+    comment_count = safe_get(raw_entry, 11, default=0) or 0
+    owner_array = safe_get(raw_entry, 13)
+    blocking_ids_array = safe_get(raw_entry, 36)
+    body_array = safe_get(raw_entry, 43)
     body = body_array[0] if isinstance(body_array, list) and body_array else None
-    tracker_id = __get(raw_entry, 41)
-    views_array = __get(raw_entry, 46, default=[]) or []
-    last_modifier_array = __get(raw_entry, 47)
+    tracker_id = safe_get(raw_entry, 41)
+    views_array = safe_get(raw_entry, 46, default=[]) or []
+    last_modifier_array = safe_get(raw_entry, 47)
 
     # --- Parse custom fields into a mutable dict, then pop known ones ---
-    custom_fields = __parse_custom_field_values(custom_field_entries)
+    custom_fields = parse_custom_field_values(raw_field_entries=custom_field_entries)
 
     def pop_string_list(key: str) -> list[str]:
         """
@@ -325,9 +324,9 @@ def __parse_issue_from_entry(raw_entry: list) -> Issue:
         severity_value = Severity(severity_raw - 1)
 
     # Parse found_in version strings
-    found_in: list[str] = []
+    found_in = []
     if isinstance(found_in_raw, list):
-        found_in = [v for v in found_in_raw if isinstance(v, str)]
+        found_in = [version for version in found_in_raw if isinstance(version, str)]
 
     # Parse in_prod flag (True = yes, None = no)
     in_prod = True if in_prod_raw is True else None
@@ -351,26 +350,26 @@ def __parse_issue_from_entry(raw_entry: list) -> Issue:
         priority=Priority(priority_value),
         severity=severity_value,
         issue_type=IssueType(issue_type_detail) if issue_type_detail else None,
-        reporter=__parse_email(reporter_array),
-        owner=__parse_email(owner_array),
-        verifier=__parse_email(verifier_array),
+        reporter=parse_email(user_array=reporter_array),
+        owner=parse_email(user_array=owner_array),
+        verifier=parse_email(user_array=verifier_array),
         component_id=component_id,
-        ccs=__parse_ccs(ccs_array),
-        collaborators=__parse_ccs(collaborators_array),
+        ccs=parse_ccs(raw_ccs=ccs_array),
+        collaborators=parse_ccs(raw_ccs=collaborators_array),
         found_in=found_in,
         in_prod=in_prod,
-        created_at=__parse_timestamp(created_timestamp),
-        modified_at=__parse_timestamp(modified_timestamp),
-        verified_at=__parse_timestamp(verified_timestamp),
-        last_activity_at=__parse_timestamp(last_activity_timestamp),
+        created_at=parse_timestamp(raw_timestamp=created_timestamp),
+        modified_at=parse_timestamp(raw_timestamp=modified_timestamp),
+        verified_at=parse_timestamp(raw_timestamp=verified_timestamp),
+        last_activity_at=parse_timestamp(raw_timestamp=last_activity_timestamp),
         comment_count=comment_count,
         star_count=star_count,
         body=body,
         tracker_id=tracker_id,
-        last_modifier=__parse_email(last_modifier_array),
-        hotlist_ids=__parse_int_list(hotlist_ids_array),
-        blocking_issue_ids=__parse_int_list(blocking_ids_array),
-        duplicate_issue_ids=__parse_int_list(duplicate_ids_array),
+        last_modifier=parse_email(user_array=last_modifier_array),
+        hotlist_ids=parse_integers(raw_list=hotlist_ids_array),
+        blocking_issue_ids=parse_integers(raw_list=blocking_ids_array),
+        duplicate_issue_ids=parse_integers(raw_list=duplicate_ids_array),
         views_24h=views_24h,
         views_7d=views_7d,
         views_30d=views_30d,
@@ -398,7 +397,8 @@ def __parse_issue_from_entry(raw_entry: list) -> Issue:
     )
 
 
-def __parse_search_response(
+def parse_search_response(
+    *,
     raw_text: str,
     query: str = "",
     per_page: int = 50,
@@ -419,20 +419,20 @@ def __parse_search_response(
     :return: Parsed issues with pagination info.
     """
 
-    data = __parse_json_response(raw_text)
+    data = parse_json_response(raw_text=raw_text)
 
-    response_wrapper = __get(data, 0, default=[])
-    result_block = __get(response_wrapper, 6, default=[])
+    response_wrapper = safe_get(data, 0, default=[])
+    result_block = safe_get(response_wrapper, 6, default=[])
 
-    raw_issues = __get(result_block, 0, default=[]) or []
-    page_token = __get(result_block, 1)
-    total_count = __get(result_block, 2, default=0) or 0
+    raw_issues = safe_get(result_block, 0, default=[]) or []
+    page_token = safe_get(result_block, 1)
+    total_count = safe_get(result_block, 2, default=0) or 0
 
-    issues = Results(
-        __parse_issue_from_entry(entry)
+    issues = [
+        parse_issue_from_entry(raw_entry=entry)
         for entry in raw_issues
         if isinstance(entry, list)
-    )
+    ]
 
     return SearchResult(
         issues=issues,
@@ -443,7 +443,7 @@ def __parse_search_response(
     )
 
 
-def __parse_issue_detail_response(raw_text: str) -> Issue:
+def parse_issue_detail_response(*, raw_text: str) -> Issue:
     """
     Parse a getIssue response.
 
@@ -459,16 +459,16 @@ def __parse_issue_detail_response(raw_text: str) -> Issue:
     :raises ValueError: If the issue entry can't be located in the response.
     """
 
-    data = __parse_json_response(raw_text)
+    data = parse_json_response(raw_text=raw_text)
 
-    response_wrapper = __get(data, 0, default=[])
-    payload = __get(response_wrapper, 1, default=[])
+    response_wrapper = safe_get(data, 0, default=[])
+    payload = safe_get(response_wrapper, 1, default=[])
 
     issue_entry = next(
         (
             candidate
             for candidate in reversed(payload if isinstance(payload, list) else [])
-            if isinstance(candidate, list) and isinstance(__get(candidate, 1), int)
+            if isinstance(candidate, list) and isinstance(safe_get(candidate, 1), int)
         ),
         None,
     )
@@ -476,10 +476,10 @@ def __parse_issue_detail_response(raw_text: str) -> Issue:
     if issue_entry is None:
         raise ValueError("Could not locate issue entry in getIssue response")
 
-    return __parse_issue_from_entry(issue_entry)
+    return parse_issue_from_entry(raw_entry=issue_entry)
 
 
-def __parse_batch_response(raw_text: str) -> Results[Issue]:
+def parse_batch_response(*, raw_text: str) -> list[Issue]:
     """
     Parse a batch get response.
 
@@ -493,20 +493,20 @@ def __parse_batch_response(raw_text: str) -> Results[Issue]:
     :return: List of parsed issues.
     """
 
-    data = __parse_json_response(raw_text)
+    data = parse_json_response(raw_text=raw_text)
 
-    response_wrapper = __get(data, 0, default=[])
-    entries_wrapper = __get(response_wrapper, 2, default=[])
-    raw_issues = __get(entries_wrapper, 0, default=[]) or []
+    response_wrapper = safe_get(data, 0, default=[])
+    entries_wrapper = safe_get(response_wrapper, 2, default=[])
+    raw_issues = safe_get(entries_wrapper, 0, default=[]) or []
 
-    return Results(
-        __parse_issue_from_entry(entry)
+    return [
+        parse_issue_from_entry(raw_entry=entry)
         for entry in raw_issues
-        if isinstance(entry, list) and isinstance(__get(entry, 1), int)
-    )
+        if isinstance(entry, list) and isinstance(safe_get(entry, 1), int)
+    ]
 
 
-def __parse_field_changes(raw_changes: Any) -> list[FieldChange]:
+def parse_field_changes(*, raw_changes: Any) -> list[FieldChange]:
     """
     Parse field change entries from an update's changes array.
 
@@ -519,7 +519,7 @@ def __parse_field_changes(raw_changes: Any) -> list[FieldChange]:
 
     if not raw_changes or not isinstance(raw_changes, list):
         return []
-    changes = []
+    changes: list = []
     for entry in raw_changes:
         if not isinstance(entry, list) or len(entry) < 1:
             continue
@@ -528,7 +528,9 @@ def __parse_field_changes(raw_changes: Any) -> list[FieldChange]:
     return changes
 
 
-def __parse_attachments(raw_attachments: Any, issue_id: int) -> list[Attachment] | None:
+def parse_attachments(
+    *, raw_attachments: Any, issue_id: int
+) -> list[Attachment] | None:
     """
     Parse attachment entries from an issue update.
 
@@ -547,11 +549,11 @@ def __parse_attachments(raw_attachments: Any, issue_id: int) -> list[Attachment]
     attachments: list[Attachment] = []
 
     for raw_attachment in raw_attachments:
-        attachment_id = __get(raw_attachment, 0)
-        mime_type = __get(raw_attachment, 1)
-        size = __get(raw_attachment, 2)
-        filename = __get(raw_attachment, 3)
-        restriction = AttachmentRestriction(__get(raw_attachment, 9, 0, 0))
+        attachment_id = safe_get(raw_attachment, 0)
+        mime_type = safe_get(raw_attachment, 1)
+        size = safe_get(raw_attachment, 2)
+        filename = safe_get(raw_attachment, 3)
+        restriction = AttachmentRestriction(safe_get(raw_attachment, 9, 0, 0))
 
         attachments.append(
             Attachment(
@@ -567,8 +569,8 @@ def __parse_attachments(raw_attachments: Any, issue_id: int) -> list[Attachment]
     return attachments
 
 
-def __parse_comment(
-    raw_comment: Any, issue_id: int, number_offset: int = 1
+def parse_comment(
+    *, raw_comment: Any, issue_id: int, number_offset: int = 1
 ) -> Comment | None:
     """
     Parse a comment body array (19 elements) into a Comment.
@@ -594,25 +596,25 @@ def __parse_comment(
     if not raw_comment or not isinstance(raw_comment, list):
         return None
 
-    comment_text = __get(raw_comment, 0, default="") or ""
-    author_array = __get(raw_comment, 2)
-    timestamp_array = __get(raw_comment, 3)
-    sequence_number = __get(raw_comment, 6, default=0) or 0
-    last_editor_array = __get(raw_comment, 17)
-    created_array = __get(raw_comment, 18)
+    comment_text = safe_get(raw_comment, 0, default="") or ""
+    author_array = safe_get(raw_comment, 2)
+    timestamp_array = safe_get(raw_comment, 3)
+    sequence_number = safe_get(raw_comment, 6, default=0) or 0
+    last_editor_array = safe_get(raw_comment, 17)
+    created_array = safe_get(raw_comment, 18)
 
     return Comment(
         issue_id=issue_id,
         comment_number=sequence_number + number_offset,
-        author=__parse_email(author_array),
-        timestamp=__parse_timestamp(timestamp_array),
-        created_at=__parse_timestamp(created_array),
+        author=parse_email(user_array=author_array),
+        timestamp=parse_timestamp(raw_timestamp=timestamp_array),
+        created_at=parse_timestamp(raw_timestamp=created_array),
         body=comment_text,
-        last_editor=__parse_email(last_editor_array),
+        last_editor=parse_email(user_array=last_editor_array),
     )
 
 
-def __parse_updates_response(raw_text: str) -> IssueUpdatesResult:
+def parse_updates_response(*, raw_text: str) -> IssueUpdatesResult:
     """
     Parse a ListIssueUpdatesResponse (comments + field changes).
 
@@ -637,39 +639,45 @@ def __parse_updates_response(raw_text: str) -> IssueUpdatesResult:
     :return: Parsed updates with pagination info.
     """
 
-    data = __parse_json_response(raw_text)
+    data = parse_json_response(raw_text=raw_text)
 
-    response_wrapper = __get(data, 0, default=[])
-    result_block = __get(response_wrapper, 1, default=[])
+    response_wrapper = safe_get(data, 0, default=[])
+    result_block = safe_get(response_wrapper, 1, default=[])
 
-    raw_updates = __get(result_block, 0, default=[]) or []
-    page_token = __get(result_block, 1)
-    total_count = __get(result_block, 2, default=0) or 0
+    raw_updates = safe_get(result_block, 0, default=[]) or []
+    page_token = safe_get(result_block, 1)
+    total_count = safe_get(result_block, 2, default=0) or 0
 
-    updates: Results[IssueUpdate] = Results()
+    updates: list[IssueUpdate] = []
     for update_entry in raw_updates:
         if not isinstance(update_entry, list):
             continue
 
-        issue_id = __get(update_entry, 9, default=0) or 0
-        author_array = __get(update_entry, 0)
-        timestamp_array = __get(update_entry, 1)
-        comment_array = __get(update_entry, 2)
-        sequence_number = __get(update_entry, 3)
-        changes_array = __get(update_entry, 5)
-        attachments_array = __get(update_entry, 7)
+        issue_id = safe_get(update_entry, 9, default=0) or 0
+        author_array = safe_get(update_entry, 0)
+        timestamp_array = safe_get(update_entry, 1)
+        comment_array = safe_get(update_entry, 2)
+        sequence_number = safe_get(update_entry, 3)
+        changes_array = safe_get(update_entry, 5)
+        attachments_array = safe_get(update_entry, 7)
 
-        comment = __parse_comment(comment_array, issue_id) if comment_array else None
-        attachments = __parse_attachments(attachments_array, issue_id)
+        comment = (
+            parse_comment(raw_comment=comment_array, issue_id=issue_id)
+            if comment_array
+            else None
+        )
+        attachments = parse_attachments(
+            raw_attachments=attachments_array, issue_id=issue_id
+        )
 
         updates.append(
             IssueUpdate(
                 issue_id=issue_id,
                 sequence_number=sequence_number,
-                author=__parse_email(author_array),
-                timestamp=__parse_timestamp(timestamp_array),
+                author=parse_email(user_array=author_array),
+                timestamp=parse_timestamp(raw_timestamp=timestamp_array),
                 comment=comment,
-                field_changes=__parse_field_changes(changes_array),
+                field_changes=parse_field_changes(raw_changes=changes_array),
                 attachments=attachments,
             )
         )
@@ -681,7 +689,7 @@ def __parse_updates_response(raw_text: str) -> IssueUpdatesResult:
     )
 
 
-def __parse_comments_response(raw_text: str) -> CommentsResult:
+def parse_comments_response(raw_text: str) -> CommentsResult:
     """
     Parse a ListIssueCommentsResponse.
 
@@ -696,20 +704,22 @@ def __parse_comments_response(raw_text: str) -> CommentsResult:
     :return: Parsed comments with pagination info.
     """
 
-    data = __parse_json_response(raw_text)
+    data = parse_json_response(raw_text=raw_text)
 
-    response_wrapper = __get(data, 0, default=[])
-    result_block = __get(response_wrapper, 1, default=[])
+    response_wrapper = safe_get(data, 0, default=[])
+    result_block = safe_get(response_wrapper, 1, default=[])
 
-    raw_comments = __get(result_block, 0, default=[]) or []
-    page_token = __get(result_block, 1)
-    total_count = __get(result_block, 2, default=0) or 0
+    raw_comments = safe_get(result_block, 0, default=[]) or []
+    page_token = safe_get(result_block, 1)
+    total_count = safe_get(result_block, 2, default=0) or 0
 
-    comments: Results[Comment] = Results()
+    comments: list[Comment] = []
     for raw_comment in raw_comments:
         # /listComments sequence numbers are already 1-indexed, so no offset.
-        issue_id = __get(raw_comment, 5, default=0) or 0
-        comment = __parse_comment(raw_comment, issue_id, number_offset=0)
+        issue_id = safe_get(raw_comment, 5, default=0) or 0
+        comment = parse_comment(
+            raw_comment=raw_comment, issue_id=issue_id, number_offset=0
+        )
         if comment is not None:
             comments.append(comment)
 

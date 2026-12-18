@@ -1,20 +1,26 @@
+"""Parse and execute CLI commands."""
+
 from __future__ import annotations
 
 import argparse
+import sys
 import typing as t
 from datetime import datetime
+from importlib.metadata import metadata
 
-from ..api.client import TRACKERS, Bugpipe
-from ..api.models import Results
-from . import metadata
-from .output import FAIL, INFO, OK, console, display, export
+import httpx
+from rich.status import Status
+
+from ..api.client import TRACKERS, Pyganizer
+from . import output, update_checker
+from .output import FAIL, INFO, OK, WARN, console, display
 
 if t.TYPE_CHECKING:
-    from rich.status import Status
-
     from ..api.models import CommentsResult, Issue, SearchResult
 
-__all__ = ["parse_args"]
+__all__ = ["parse_args", "run"]
+
+PACKAGE_METADATA = metadata("pyganizer")
 
 
 def parse_args() -> argparse.Namespace:
@@ -25,9 +31,9 @@ def parse_args() -> argparse.Namespace:
     """
 
     parser = argparse.ArgumentParser(
-        prog=metadata.pkg_name,
-        description=f"{metadata.description}.",
-        epilog=f"{metadata.license} © {datetime.now().astimezone().year} {metadata.author}",
+        prog=PACKAGE_METADATA["Name"],
+        description=f"{PACKAGE_METADATA['Summary']}.",
+        epilog=f"{PACKAGE_METADATA['License-Expression']} © {datetime.now().astimezone().year} {PACKAGE_METADATA['Author']}",
     )
     parser.add_argument(
         "-r",
@@ -58,16 +64,15 @@ def parse_args() -> argparse.Namespace:
         "-v",
         "--version",
         action="version",
-        version=f"{metadata.pkg_name} {metadata.version}",
+        version=f"{PACKAGE_METADATA['Name']} {PACKAGE_METADATA['Version']}",
     )
-    # Shared by commands that return issue data.
     export_parser = argparse.ArgumentParser(add_help=False)
     export_parser.add_argument(
         "-e",
         "--export",
         action="append",
-        choices=["csv", "json"],
-        help="export format (repeatable)",
+        choices=output.EXPORT_FORMATS,
+        help="export output to a file in the specified format (repeatable)",
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -93,8 +98,8 @@ def parse_args() -> argparse.Namespace:
         help="results per page (default: 25)",
     )
     search_parser.add_argument(
-        "-l",
-        "--limit",
+        "-c",
+        "--count",
         type=int,
         default=None,
         metavar="N",
@@ -140,60 +145,42 @@ def parse_args() -> argparse.Namespace:
     echo_parser.set_defaults(func=echo)
 
     args = parser.parse_args()
-    args.overrides = __arg_overrides(args, parser, subparsers.choices[args.command])
+    if args.command == "search" and args.count is not None and args.count < 0:
+        parser.error("'-c/--count' must be zero or greater")
     return args
 
 
-def __arg_overrides(args: argparse.Namespace, *parsers: argparse.ArgumentParser) -> dict:
-    """
-    Collect the options whose value differs from their default.
-
-    :param args: Parsed arguments.
-    :param parsers: The parsers that produced them.
-    :return: Option name as argparse stores it (``no_pager``) to value.
-    """
-
-    return {
-        action.dest: getattr(args, action.dest)
-        for parser in parsers
-        for action in parser._actions
-        if action.option_strings
-        and action.dest in args
-        and getattr(args, action.dest) != action.default
-    }
-
-
-def search(client: Bugpipe, args: argparse.Namespace, status: Status):
+def search(client: Pyganizer, args: argparse.Namespace, status: Status):
     """
     Handle the 'search' subcommand.
 
     :param client: Shared API client instance.
-    :param args: Parsed arguments with ``.query``, ``.per_page``, and ``.limit``.
+    :param args: Parsed arguments with ``.query``, ``.per_page``, and ``.count``.
     :param status: Rich status spinner for progress updates.
     """
 
     query: str = args.query
     per_page: int = args.per_page
-    limit: int = args.limit
+    count: int = args.count
     tracker_label: str = ", ".join(args.tracker) if args.tracker else "all"
 
     status.update(
         f"[dim][bold]Searching [italic]{tracker_label}[/] issues for [bold green]{query}[/bold green]…[/dim]"
     )
     result: SearchResult = client.search(query=query, per_page=per_page)
-    issues: Results[Issue] = Results(result.issues)
+    issues = result.issues.copy()
 
-    while limit is not None and result.has_more and len(issues) < limit:
+    while count is not None and result.has_more and len(issues) < count:
         status.update(
-            f"[dim]Collected [cyan]{len(issues)}[/] of [cyan]{limit}[/] issues…[/dim]"
+            f"[dim]Collected [cyan]{len(issues)}[/] of [cyan]{count}[/] issues…[/dim]"
         )
         page: SearchResult | None = client.next_page(result=result)
         if page is None:
             break
         result = page
         issues.extend(result.issues)
-    if limit is not None:
-        issues = Results(issues[:limit])
+    if count is not None:
+        issues = issues[:count]
 
     console.log(
         f"{OK} Got {len(issues)} of ~{result.total_count}+ issues for '{query}'"
@@ -203,13 +190,15 @@ def search(client: Bugpipe, args: argparse.Namespace, status: Status):
     display(output=issues, prettified=args.raw, no_pager=args.no_pager)
 
     if args.export:
-        export(output=issues, formats=args.export)
+        output.write(output=issues, formats=args.export)
 
     if result.has_more:
-        console.log(f"{INFO} ~{result.total_count - len(issues)}+ more results available")
+        console.log(
+            f"{INFO} ~{result.total_count - len(issues)}+ more results available"
+        )
 
 
-def issue(client: Bugpipe, args: argparse.Namespace, status: Status):
+def issue(client: Pyganizer, args: argparse.Namespace, status: Status):
     """
     Handle the 'issue' subcommand.
 
@@ -225,10 +214,10 @@ def issue(client: Bugpipe, args: argparse.Namespace, status: Status):
     status.stop()
     display(output=issue, prettified=args.raw, no_pager=args.no_pager)
     if args.export:
-        export(output=issue, formats=args.export)
+        output.write(output=issue, formats=args.export)
 
 
-def issues(client: Bugpipe, args: argparse.Namespace, status: Status):
+def issues(client: Pyganizer, args: argparse.Namespace, status: Status):
     """
     Handle the 'issues' subcommand.
 
@@ -239,15 +228,15 @@ def issues(client: Bugpipe, args: argparse.Namespace, status: Status):
 
     issue_ids: list[int] = args.issue_ids
     status.update(f"[dim]Getting issues {issue_ids}…[/]")
-    issues: Results[Issue] = client.issues(issue_ids=issue_ids)
+    issues = client.issues(issue_ids=issue_ids)
 
     status.stop()
     display(output=issues, prettified=args.raw, no_pager=args.no_pager)
     if args.export:
-        export(output=issues, formats=args.export)
+        output.write(output=issues, formats=args.export)
 
 
-def comments(client: Bugpipe, args: argparse.Namespace, status: Status):
+def comments(client: Pyganizer, args: argparse.Namespace, status: Status):
     """
     Handle the 'comments' subcommand.
 
@@ -265,11 +254,11 @@ def comments(client: Bugpipe, args: argparse.Namespace, status: Status):
     console.print(f"Issue #{issue_id} — {len(result.comments)} comments\n")
     display(output=result.comments, prettified=args.raw, no_pager=args.no_pager)
     if args.export:
-        export(output=result.comments, formats=args.export)
+        output.write(output=result.comments, formats=args.export)
 
 
 # noinspection PyUnusedLocal
-def echo(client: Bugpipe, args: argparse.Namespace, status: Status):
+def echo(client: Pyganizer, args: argparse.Namespace, status: Status):
     """
     Handle the 'echo' subcommand: ping the backend and print its response.
 
@@ -280,6 +269,7 @@ def echo(client: Bugpipe, args: argparse.Namespace, status: Status):
     :param client: Shared API client instance.
     :param args: Parsed arguments (unused).
     :param status: Rich status spinner for progress updates.
+    :return: Exit status 1 when the backend is unreachable or unhealthy.
     """
 
     status.update("[dim]Pinging buganizer…[/dim]")
@@ -288,3 +278,68 @@ def echo(client: Bugpipe, args: argparse.Namespace, status: Status):
         console.log(f"{OK} echo: {response}")
     else:
         console.log(f"{FAIL} echo: {response}")
+        return 1
+
+
+def create_client(args: argparse.Namespace, status: Status):
+    """
+    Create a client and dispatch to the chosen subcommand.
+
+    :param args: Parsed arguments with ``.func`` set to the subcommand handler.
+    :param status: Rich status spinner for progress updates.
+    :return: The subcommand's exit status.
+    """
+
+    with Pyganizer(
+        trackers=getattr(args, "tracker", None),
+        timeout=args.timeout,
+        proxy=args.proxy,
+    ) as client:
+        return args.func(client=client, args=args, status=status)
+
+
+def run():
+    """
+    CLI entry point.
+
+    :return: The command's exit status, or 1 after a connection failure.
+    """
+
+    args = parse_args()
+
+    if args.command == "trackers":
+        display(output=TRACKERS, prettified=args.raw, no_pager=args.no_pager)
+        console.print(f"\n{len(TRACKERS)} trackers available")
+        return
+
+    console.print(f"""
+[#FFD43B]    ▄▖    ▘[/]
+[#306998]▛▌▌▌[/][#FFD43B]▌ ▀▌▛▌▌▀▌█▌▛▘[/]
+[#306998]▙▌▙▌[/][#FFD43B]▙▌█▌▌▌▌▙▖▙▖▌[/]
+[#306998]▌ ▄▌[/]{PACKAGE_METADATA['Version']}""")
+
+    start_time = datetime.now().astimezone()
+    try:
+        console.log(
+            f"{INFO} Started pyganizer "
+            f"at {datetime.now().astimezone().strftime('%x, %X')}"
+        )
+        with console.status("[dim]Initialising…[/dim]") as status:
+            update_checker.check(
+                package_name=PACKAGE_METADATA["Name"],
+                package_version=PACKAGE_METADATA["Version"],
+                status=status,
+            )
+            return create_client(args=args, status=status)
+    except KeyboardInterrupt:
+        console.log(f"{WARN} User interrupted ([bold yellow]Ctrl+C[/bold yellow])")
+        sys.exit(130)
+    except httpx.ConnectError as err:
+        console.log(f"{FAIL} {err}")
+        return 1
+    except httpx.ConnectTimeout:
+        console.log(f"{WARN} Connection timed out")
+        return 1
+    finally:
+        elapsed = (datetime.now().astimezone() - start_time).total_seconds()
+        console.log(f"{INFO} Finished in {elapsed:.1f} seconds")

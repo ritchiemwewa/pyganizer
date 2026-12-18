@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from bugpipe.api.models import (
+from pyganizer.api.models import (
     Attachment,
     AttachmentRestriction,
     IssueType,
@@ -12,24 +12,22 @@ from bugpipe.api.models import (
     Severity,
     Status,
 )
-from bugpipe.api.parser import (
-    # The parser's helpers are name-mangled inside a class body, so they come in
-    # under plain names the test classes below can call.
-    __get as get,
-    __parse_batch_response as parse_batch_response,
-    __parse_ccs as parse_ccs,
-    __parse_comment as parse_comment,
-    __parse_custom_field_values as parse_custom_field_values,
-    __parse_email as parse_email,
-    __parse_field_changes as parse_field_changes,
-    __parse_int_list as parse_int_list,
-    __parse_issue_detail_response as parse_issue_detail_response,
-    __parse_issue_from_entry as parse_issue_from_entry,
-    __parse_json_response as parse_json_response,
-    __parse_search_response as parse_search_response,
-    __parse_timestamp as parse_timestamp,
-    __parse_updates_response as parse_updates_response,
-    __strip_response_prefix as strip_response_prefix,
+from pyganizer.api.parsers import (
+    parse_batch_response,
+    parse_ccs,
+    parse_comment,
+    parse_custom_field_values,
+    parse_email,
+    parse_field_changes,
+    parse_integers,
+    parse_issue_detail_response,
+    parse_issue_from_entry,
+    parse_json_response,
+    parse_search_response,
+    parse_timestamp,
+    parse_updates_response,
+    safe_get,
+    strip_response_prefix,
 )
 
 XSSI_PREFIX = ")]}'\n"
@@ -100,16 +98,16 @@ def _make_issue_entry(
 
 class TestStripResponsePrefix:
     def test_strips_standard_prefix(self) -> None:
-        assert strip_response_prefix(")]}'\n[1,2,3]") == "[1,2,3]"
+        assert strip_response_prefix(raw_text=")]}'\n[1,2,3]") == "[1,2,3]"
 
     def test_strips_escaped_prefix(self) -> None:
-        assert strip_response_prefix(")]}'\\n[1,2,3]") == "[1,2,3]"
+        assert strip_response_prefix(raw_text=")]}'\\n[1,2,3]") == "[1,2,3]"
 
     def test_strips_crlf_prefix(self) -> None:
-        assert strip_response_prefix(")]}'\r\n[1,2,3]") == "[1,2,3]"
+        assert strip_response_prefix(raw_text=")]}'\r\n[1,2,3]") == "[1,2,3]"
 
     def test_returns_unchanged_without_prefix(self) -> None:
-        assert strip_response_prefix("[1,2,3]") == "[1,2,3]"
+        assert strip_response_prefix(raw_text="[1,2,3]") == "[1,2,3]"
 
 
 # --- parse_json_response ---
@@ -118,11 +116,11 @@ class TestStripResponsePrefix:
 class TestParseJsonResponse:
     def test_parses_prefixed_json(self) -> None:
         raw = XSSI_PREFIX + '[["b.Response", 42]]'
-        result = parse_json_response(raw)
+        result = parse_json_response(raw_text=raw)
         assert result == [["b.Response", 42]]
 
     def test_parses_plain_json(self) -> None:
-        result = parse_json_response('{"key": "value"}')
+        result = parse_json_response(raw_text='{"key": "value"}')
         assert result == {"key": "value"}
 
 
@@ -131,19 +129,19 @@ class TestParseJsonResponse:
 
 class TestSafeGet:
     def test_single_index(self) -> None:
-        assert get([10, 20, 30], 1) == 20
+        assert safe_get([10, 20, 30], 1) == 20
 
     def test_nested_indices(self) -> None:
-        assert get([[1, 2], [3, 4]], 1, 0) == 3
+        assert safe_get([[1, 2], [3, 4]], 1, 0) == 3
 
     def test_out_of_bounds_returns_default(self) -> None:
-        assert get([1, 2], 5, default="nope") == "nope"
+        assert safe_get([1, 2], 5, default="nope") == "nope"
 
     def test_none_input_returns_default(self) -> None:
-        assert get(None, 0, default="d") == "d"
+        assert safe_get(None, 0, default="d") == "d"
 
     def test_nested_out_of_bounds(self) -> None:
-        assert get([[1]], 0, 5, default=-1) == -1
+        assert safe_get([[1]], 0, 5, default=-1) == -1
 
 
 # --- _parse_timestamp ---
@@ -151,24 +149,24 @@ class TestSafeGet:
 
 class TestParseTimestamp:
     def test_seconds_only(self) -> None:
-        dt = parse_timestamp([1700000000])
+        dt = parse_timestamp(raw_timestamp=[1700000000])
         assert dt is not None
         assert dt.tzinfo == UTC
         assert dt.year == 2023
 
     def test_seconds_and_nanos(self) -> None:
-        dt = parse_timestamp([1700000000, 500000000])
+        dt = parse_timestamp(raw_timestamp=[1700000000, 500000000])
         assert dt is not None
         assert dt.microsecond == 500000
 
     def test_none_returns_none(self) -> None:
-        assert parse_timestamp(None) is None
+        assert parse_timestamp(raw_timestamp=None) is None
 
     def test_empty_list_returns_none(self) -> None:
-        assert parse_timestamp([]) is None
+        assert parse_timestamp(raw_timestamp=[]) is None
 
     def test_non_list_returns_none(self) -> None:
-        assert parse_timestamp("not a list") is None
+        assert parse_timestamp(raw_timestamp="not a list") is None
 
 
 # --- _parse_email ---
@@ -176,19 +174,21 @@ class TestParseTimestamp:
 
 class TestParseEmail:
     def test_standard_user_array(self) -> None:
-        assert parse_email([None, "user@example.com", 1]) == "user@example.com"
+        assert (
+            parse_email(user_array=[None, "user@example.com", 1]) == "user@example.com"
+        )
 
     def test_none_returns_none(self) -> None:
-        assert parse_email(None) is None
+        assert parse_email(user_array=None) is None
 
     def test_empty_list_returns_none(self) -> None:
-        assert parse_email([]) is None
+        assert parse_email(user_array=[]) is None
 
     def test_no_string_returns_none(self) -> None:
-        assert parse_email([None, None, 1]) is None
+        assert parse_email(user_array=[None, None, 1]) is None
 
     def test_non_list_returns_none(self) -> None:
-        assert parse_email(42) is None
+        assert parse_email(user_array=42) is None
 
 
 # --- _parse_ccs ---
@@ -200,18 +200,18 @@ class TestParseCcs:
             [None, "a@test.com", 1],
             [None, "b@test.com", 1],
         ]
-        assert parse_ccs(raw) == ["a@test.com", "b@test.com"]
+        assert parse_ccs(raw_ccs=raw) == ["a@test.com", "b@test.com"]
 
     def test_empty_returns_empty(self) -> None:
-        assert parse_ccs([]) == []
-        assert parse_ccs(None) == []
+        assert parse_ccs(raw_ccs=[]) == []
+        assert parse_ccs(raw_ccs=None) == []
 
     def test_skips_invalid_entries(self) -> None:
         raw = [
             [None, "a@test.com", 1],
             [None, None, None],  # no email
         ]
-        assert parse_ccs(raw) == ["a@test.com"]
+        assert parse_ccs(raw_ccs=raw) == ["a@test.com"]
 
 
 # --- _parse_int_list ---
@@ -219,11 +219,11 @@ class TestParseCcs:
 
 class TestParseIntList:
     def test_filters_ints(self) -> None:
-        assert parse_int_list([1, "x", 2, None, 3]) == [1, 2, 3]
+        assert parse_integers(raw_list=[1, "x", 2, None, 3]) == [1, 2, 3]
 
     def test_empty_returns_empty(self) -> None:
-        assert parse_int_list([]) == []
-        assert parse_int_list(None) == []
+        assert parse_integers(raw_list=[]) == []
+        assert parse_integers(raw_list=None) == []
 
 
 # --- _parse_custom_field_values ---
@@ -258,7 +258,7 @@ class TestParseCustomFieldValues:
     def test_numeric_field(self) -> None:
         # field_id 1410892 = "cwe_id", numeric value at index 4
         entry = [1410892, None, None, None, 79.0, None, None, None, None, None]
-        result = parse_custom_field_values([entry])
+        result = parse_custom_field_values(raw_field_entries=[entry])
         assert result["cwe_id"] == 79.0
 
     def test_label_field(self) -> None:
@@ -275,7 +275,7 @@ class TestParseCustomFieldValues:
             None,
             None,
         ]
-        result = parse_custom_field_values([entry])
+        result = parse_custom_field_values(raw_field_entries=[entry])
         assert result["os"] == ["Linux", "Mac"]
 
     def test_enum_field(self) -> None:
@@ -292,21 +292,21 @@ class TestParseCustomFieldValues:
             None,
             None,
         ]
-        result = parse_custom_field_values([entry])
+        result = parse_custom_field_values(raw_field_entries=[entry])
         assert result["merge"] == ["Approved"]
 
     def test_display_string_fallback(self) -> None:
         # Unknown field with only a display string at index 9
         entry = [9999999, None, None, None, None, None, None, None, None, "some value"]
-        result = parse_custom_field_values([entry])
+        result = parse_custom_field_values(raw_field_entries=[entry])
         assert result["field_9999999"] == "some value"
 
     def test_empty_returns_empty(self) -> None:
-        assert parse_custom_field_values(None) == {}
-        assert parse_custom_field_values([]) == {}
+        assert parse_custom_field_values(raw_field_entries=None) == {}
+        assert parse_custom_field_values(raw_field_entries=[]) == {}
 
     def test_skips_non_list_entries(self) -> None:
-        result = parse_custom_field_values(["not a list", 42])
+        result = parse_custom_field_values(raw_field_entries=["not a list", 42])
         assert result == {}
 
 
@@ -322,7 +322,7 @@ class TestParseIssueFromEntry:
             priority=0,
             issue_type=1,
         )
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
 
         assert issue.id == 42
         assert issue.title == "Hello world"
@@ -335,7 +335,7 @@ class TestParseIssueFromEntry:
             reporter_email="r@test.com",
             owner_email="o@test.com",
         )
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
 
         assert issue.reporter == "r@test.com"
         assert issue.owner == "o@test.com"
@@ -343,14 +343,14 @@ class TestParseIssueFromEntry:
 
     def test_counts(self) -> None:
         entry = _make_issue_entry(comment_count=7, star_count=20)
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
 
         assert issue.comment_count == 7
         assert issue.star_count == 20
 
     def test_timestamps(self) -> None:
         entry = _make_issue_entry(created_ts=[1700000000, 0])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
 
         assert issue.created_at is not None
         assert issue.created_at.year == 2023
@@ -382,49 +382,49 @@ class TestParseIssueFromEntry:
             None,
         ]
         entry = _make_issue_entry(custom_fields=[os_field, cve_field])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
 
         assert issue.os == ["Linux", "Windows"]
         assert issue.cve == ["CVE-2024-1234"]
 
     def test_hotlist_ids(self) -> None:
         entry = _make_issue_entry(hotlist_ids=[100, 200, 300])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.hotlist_ids == [100, 200, 300]
 
     def test_blocking_ids(self) -> None:
         entry = _make_issue_entry(blocking_ids=[10, 20])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.blocking_issue_ids == [10, 20]
 
     def test_duplicate_ids(self) -> None:
         entry = _make_issue_entry(duplicate_ids=[30, 40])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.duplicate_issue_ids == [30, 40]
 
     def test_severity(self) -> None:
         entry = _make_issue_entry(severity=2)
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.severity == Severity.S2
 
     def test_severity_none_when_missing(self) -> None:
         entry = _make_issue_entry()
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.severity is None
 
     def test_found_in(self) -> None:
         entry = _make_issue_entry(found_in=["M120", "M121"])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.found_in == ["M120", "M121"]
 
     def test_in_prod_true(self) -> None:
         entry = _make_issue_entry(in_prod=True)
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.in_prod is True
 
     def test_in_prod_none_when_missing(self) -> None:
         entry = _make_issue_entry()
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.in_prod is None
 
     def test_collaborators(self) -> None:
@@ -433,19 +433,19 @@ class TestParseIssueFromEntry:
             [None, "bob@test.com", 1],
         ]
         entry = _make_issue_entry(collaborators=collab_list)
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.collaborators == ["alice@test.com", "bob@test.com"]
 
     def test_views(self) -> None:
         entry = _make_issue_entry(views=[5, 20, 100])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.views_24h == 5
         assert issue.views_7d == 20
         assert issue.views_30d == 100
 
     def test_views_empty(self) -> None:
         entry = _make_issue_entry()
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.views_24h == 0
         assert issue.views_7d == 0
         assert issue.views_30d == 0
@@ -464,7 +464,7 @@ class TestParseIssueFromEntry:
 
     def test_url_property(self) -> None:
         entry = _make_issue_entry(issue_id=12345)
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.url == "https://issuetracker.google.com/issues/12345"
 
     def test_unknown_custom_fields_go_to_custom_fields_dict(self) -> None:
@@ -481,7 +481,7 @@ class TestParseIssueFromEntry:
             "mystery",
         ]
         entry = _make_issue_entry(custom_fields=[unknown_field])
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.custom_fields.get("field_9999999") == "mystery"
 
     def test_ccs(self) -> None:
@@ -490,7 +490,7 @@ class TestParseIssueFromEntry:
             [None, "b@test.com", 1],
         ]
         entry = _make_issue_entry(ccs=cc_list)
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.ccs == ["a@test.com", "b@test.com"]
 
     def test_minimal_entry(self) -> None:
@@ -500,7 +500,7 @@ class TestParseIssueFromEntry:
         details: list[Any] = [None] * 22
         details[5] = "sparse"
         entry[2] = details
-        issue = parse_issue_from_entry(entry)
+        issue = parse_issue_from_entry(raw_entry=entry)
         assert issue.id == 1
         assert issue.title == "sparse"
 
@@ -526,7 +526,7 @@ class TestParseSearchResponse:
         ]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_search_response(raw)
+        result = parse_search_response(raw_text=raw)
         assert len(result.issues) == 2
         assert result.issues[0].id == 1
         assert result.issues[1].id == 2
@@ -540,7 +540,7 @@ class TestParseSearchResponse:
         ]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_search_response(raw)
+        result = parse_search_response(raw_text=raw)
         assert len(result.issues) == 0
         assert result.total_count == 0
         assert result.has_more is False
@@ -551,7 +551,7 @@ class TestParseSearchResponse:
         ]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_search_response(raw)
+        result = parse_search_response(raw_text=raw)
         assert result.next_page_token is None
         assert result.has_more is False
 
@@ -567,7 +567,7 @@ class TestParseIssueDetailResponse:
         response_data = [["b.IssueFetchResponse", payload]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_issue_detail_response(raw)
+        result = parse_issue_detail_response(raw_text=raw)
         assert result.id == 42
         assert result.title == "Detail test"
 
@@ -576,7 +576,7 @@ class TestParseIssueDetailResponse:
         raw = XSSI_PREFIX + json.dumps(response_data)
 
         with pytest.raises(ValueError, match="Could not locate issue entry"):
-            parse_issue_detail_response(raw)
+            parse_issue_detail_response(raw_text=raw)
 
 
 # --- parse_batch_response ---
@@ -590,7 +590,7 @@ class TestParseBatchResponse:
         response_data = [["b.BatchGetIssuesResponse", None, [[issue1, issue2]]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        results = parse_batch_response(raw)
+        results = parse_batch_response(raw_text=raw)
         assert len(results) == 2
         assert results[0].id == 10
         assert results[1].id == 20
@@ -599,7 +599,7 @@ class TestParseBatchResponse:
         response_data: list[list[Any]] = [["b.BatchGetIssuesResponse", None, [[]]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        results = parse_batch_response(raw)
+        results = parse_batch_response(raw_text=raw)
         assert results == []
 
 
@@ -609,17 +609,17 @@ class TestParseBatchResponse:
 class TestParseFieldChanges:
     def test_parses_field_names(self) -> None:
         raw = [["status", None, None, None], ["priority", None, None, None]]
-        changes = parse_field_changes(raw)
+        changes = parse_field_changes(raw_changes=raw)
         assert len(changes) == 2
         assert changes[0].field == "status"
         assert changes[1].field == "priority"
 
     def test_empty_returns_empty(self) -> None:
-        assert parse_field_changes(None) == []
-        assert parse_field_changes([]) == []
+        assert parse_field_changes(raw_changes=None) == []
+        assert parse_field_changes(raw_changes=[]) == []
 
     def test_skips_non_list_entries(self) -> None:
-        changes = parse_field_changes([["status"], "bad", 42])
+        changes = parse_field_changes(raw_changes=[["status"], "bad", 42])
         assert len(changes) == 1
 
 
@@ -635,7 +635,7 @@ class TestParseComment:
         raw[3] = [1700000000, 0]
         raw[6] = 4  # 0-indexed sequence
 
-        comment = parse_comment(raw, issue_id=42)
+        comment = parse_comment(raw_comment=raw, issue_id=42)
         assert comment is not None
         assert comment.body == "Hello world"
         assert comment.author == "author@test.com"
@@ -644,10 +644,10 @@ class TestParseComment:
         assert comment.timestamp is not None
 
     def test_none_returns_none(self) -> None:
-        assert parse_comment(None, issue_id=1) is None
+        assert parse_comment(raw_comment=None, issue_id=1) is None
 
     def test_non_list_returns_none(self) -> None:
-        assert parse_comment("not a list", issue_id=1) is None
+        assert parse_comment(raw_comment="not a list", issue_id=1) is None
 
 
 # --- parse_updates_response ---
@@ -688,7 +688,7 @@ class TestParseUpdatesResponse:
         response_data = [["b.ListIssueUpdatesResponse", [[update1, update2], None, 2]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
         assert result.total_count == 2
         assert len(result.updates) == 2
         first, second = result.updates[0].comment, result.updates[1].comment
@@ -703,7 +703,7 @@ class TestParseUpdatesResponse:
         response_data = [["b.ListIssueUpdatesResponse", [[update1, update2], None, 2]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
         comments = result.comments
         assert comments[0].body == "older"
         assert comments[1].body == "newer"
@@ -716,7 +716,7 @@ class TestParseUpdatesResponse:
         response_data = [["b.ListIssueUpdatesResponse", [[update], None, 1]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
         assert len(result.updates) == 1
         assert result.updates[0].comment is None
         assert len(result.updates[0].field_changes) == 1
@@ -763,7 +763,7 @@ class TestParseUpdatesResponse:
         response_data = [["b.ListIssueUpdatesResponse", [[update], None, 1]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
 
         parsed = result.updates[0].attachments
         assert parsed is not None
@@ -840,7 +840,9 @@ class TestParseUpdatesResponse:
         )
         response_data = [["b.ListIssueUpdatesResponse", [[update], None, 1]]]
 
-        result = parse_updates_response(XSSI_PREFIX + json.dumps(response_data))
+        result = parse_updates_response(
+            raw_text=XSSI_PREFIX + json.dumps(response_data)
+        )
 
         parsed = result.updates[0].attachments
         assert parsed is not None
@@ -853,7 +855,7 @@ class TestParseUpdatesResponse:
         response_data = [["b.ListIssueUpdatesResponse", [[update], None, 1]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
 
         assert result.updates[0].attachments is None
 
@@ -861,7 +863,7 @@ class TestParseUpdatesResponse:
         response_data = [["b.ListIssueUpdatesResponse", [[], "page2_token", 50]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
         assert result.has_more is True
         assert result.next_page_token == "page2_token"
         assert result.total_count == 50
@@ -870,7 +872,7 @@ class TestParseUpdatesResponse:
         response_data: list[list[Any]] = [["b.ListIssueUpdatesResponse", [[], None, 0]]]
         raw = XSSI_PREFIX + json.dumps(response_data)
 
-        result = parse_updates_response(raw)
+        result = parse_updates_response(raw_text=raw)
         assert result.updates == []
         assert result.total_count == 0
         assert result.has_more is False

@@ -1,1 +1,1 @@
-../../src/bugpipe/api/README.md
+../../src/pyganizer/api/README.md

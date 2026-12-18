@@ -1,1 +1,1 @@
-../../src/bugpipe/api/AUDIT.md
+../../src/pyganizer/api/AUDIT.md

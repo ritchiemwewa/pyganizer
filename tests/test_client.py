@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bugpipe.api.client import Bugpipe
-from bugpipe.api.models import (
+from pyganizer.api.client import Pyganizer
+from pyganizer.api.models import (
     Comment,
     CommentsResult,
     Issue,
@@ -15,27 +15,27 @@ from bugpipe.api.models import (
 
 @pytest.fixture
 def client():
-    with Bugpipe() as bugpiper:
-        yield bugpiper
+    with Pyganizer() as pyganizerr:
+        yield pyganizerr
 
 
 class TestEcho:
-    def test_echo_returns_yes(self, client: Bugpipe) -> None:
+    def test_echo_returns_yes(self, client: Pyganizer) -> None:
         """
         Verify that the issue tracker backend is reachable.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         assert client.echo() == "yes"
 
 
 class TestSearch:
-    def test_returns_search_result(self, client: Bugpipe) -> None:
+    def test_returns_search_result(self, client: Pyganizer) -> None:
         """
         Verify that a search returns a valid :class:`SearchResult`.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         result = client.search("status:open", per_page=5)
@@ -45,11 +45,11 @@ class TestSearch:
         assert len(result.issues) > 0
         assert len(result.issues) <= 5
 
-    def test_issues_have_basic_fields(self, client: Bugpipe) -> None:
+    def test_issues_have_basic_fields(self, client: Pyganizer) -> None:
         """
         Verify that each issue in a search result has the expected fields.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         result = client.search("status:open", per_page=3)
@@ -63,11 +63,11 @@ class TestSearch:
             assert isinstance(issue.status, Status)
             assert isinstance(issue.priority, Priority)
 
-    def test_pagination_token_present(self, client: Bugpipe) -> None:
+    def test_pagination_token_present(self, client: Pyganizer) -> None:
         """
         Verify that a paginated search includes a next-page token.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         result = client.search("status:open", per_page=1)
@@ -76,11 +76,11 @@ class TestSearch:
         assert result.next_page_token is not None
         assert isinstance(result.next_page_token, str)
 
-    def test_query_filters_work(self, client: Bugpipe) -> None:
+    def test_query_filters_work(self, client: Pyganizer) -> None:
         """
         Verify that component-based query filters return results.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         result = client.search("component:Blink", per_page=3)
@@ -92,11 +92,11 @@ class TestSearch:
 
 class TestGetIssue:
     @staticmethod
-    def _find_accessible_issue(client: Bugpipe) -> Issue:
+    def _find_accessible_issue(client: Pyganizer) -> Issue:
         """
         Find an issue that isn't internal/redacted.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         :returns: The first accessible :class:`Issue`.
         """
 
@@ -108,11 +108,11 @@ class TestGetIssue:
                 continue
         pytest.skip("All candidate issues are internal (empty response)")
 
-    def test_returns_issue(self, client: Bugpipe) -> None:
+    def test_returns_issue(self, client: Pyganizer) -> None:
         """
         Verify that fetching a single issue returns a valid :class:`Issue`.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         issue = self._find_accessible_issue(client)
@@ -120,11 +120,11 @@ class TestGetIssue:
         assert isinstance(issue, Issue)
         assert isinstance(issue.id, int)
 
-    def test_issue_has_all_basic_fields(self, client: Bugpipe) -> None:
+    def test_issue_has_all_basic_fields(self, client: Pyganizer) -> None:
         """
         Verify that a fetched issue has all expected basic fields populated.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         issue = self._find_accessible_issue(client)
@@ -138,11 +138,11 @@ class TestGetIssue:
         assert issue.modified_at is not None
         assert issue.url == f"https://issuetracker.google.com/issues/{issue.id}"
 
-    def test_issue_has_reporter(self, client: Bugpipe) -> None:
+    def test_issue_has_reporter(self, client: Pyganizer) -> None:
         """
         Verify that the issue has a reporter with a valid email address.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         issue = self._find_accessible_issue(client)
@@ -150,11 +150,11 @@ class TestGetIssue:
         assert issue.reporter is not None
         assert "@" in issue.reporter
 
-    def test_timestamps_are_sane(self, client: Bugpipe) -> None:
+    def test_timestamps_are_sane(self, client: Pyganizer) -> None:
         """
         Verify that ``created_at`` and ``modified_at`` are reasonable dates.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         issue = self._find_accessible_issue(client)
@@ -163,7 +163,7 @@ class TestGetIssue:
         assert issue.created_at.year >= 2008  # Chromium tracker existed since ~2008
         assert issue.modified_at >= issue.created_at
 
-    def test_issue_has_body(self, client: Bugpipe) -> None:
+    def test_issue_has_body(self, client: Pyganizer) -> None:
         """
         Verify that a single issue fetch includes the body/description.
 
@@ -171,7 +171,7 @@ class TestGetIssue:
         so we search for a fixed Chromium issue which is more likely
         to have a visible description.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         search = client.search("status:fixed", per_page=10)
@@ -188,11 +188,11 @@ class TestGetIssue:
 
 
 class TestBatchGetIssues:
-    def test_returns_all_requested_issues(self, client: Bugpipe) -> None:
+    def test_returns_all_requested_issues(self, client: Pyganizer) -> None:
         """
         Verify that a batch get returns exactly the requested issues.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         # Get some issue IDs first
@@ -205,11 +205,11 @@ class TestBatchGetIssues:
         returned_ids = {i.id for i in issues}
         assert returned_ids == set(ids)
 
-    def test_batch_issues_have_basic_fields(self, client: Bugpipe) -> None:
+    def test_batch_issues_have_basic_fields(self, client: Pyganizer) -> None:
         """
         Verify that batch-fetched issues have all expected basic fields.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         search = client.search("status:open", per_page=2)
@@ -226,11 +226,56 @@ class TestBatchGetIssues:
 
 
 class TestGetIssueUpdates:
-    def test_returns_updates_result(self, client: Bugpipe) -> None:
+    def test_pagination_request(self, monkeypatch) -> None:
+        """Send the returned token to fetch a distinct page of updates.
+
+        :param monkeypatch: Fixture that replaces HTTP requests.
+        """
+
+        requests = []
+
+        def post(client, *, url, json):
+            """Return the update page selected by the request body.
+
+            :param client: HTTP client instance.
+            :param url: Update endpoint.
+            :param json: Request body.
+            :return: A response with one update and a page token.
+            """
+
+            requests.append(json)
+            second_page = len(json) == 4
+            update = [None] * 10
+            update[1] = [1772735466 if second_page else 1772735476, 0]
+            update[9] = 486077869
+            token = "start_index:2" if second_page else "start_index:1"
+            return httpx.Response(
+                status_code=200,
+                json=[["b.ListIssueUpdatesResponse", [[update], token, 19]]],
+                request=httpx.Request(method="POST", url=url),
+            )
+
+        monkeypatch.setattr(target=httpx.Client, name="post", value=post)
+        with Pyganizer() as client:
+            first = client.issue_updates(issue_id=486077869, per_page=1)
+            second = client.issue_updates(
+                issue_id=486077869,
+                per_page=1,
+                page_token=first.next_page_token,
+            )
+
+        assert requests == [
+            [486077869, "DESC", 1],
+            [486077869, "DESC", 1, "start_index:1"],
+        ]
+        assert first.updates[0].timestamp > second.updates[0].timestamp
+        assert second.next_page_token == "start_index:2"
+
+    def test_returns_updates_result(self, client: Pyganizer) -> None:
         """
         Verify that fetching updates returns a valid :class:`IssueUpdatesResult`.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         # Find an issue that has comments
@@ -250,11 +295,11 @@ class TestGetIssueUpdates:
         assert result.total_count > 0
         assert len(result.updates) > 0
 
-    def test_updates_have_authors_and_timestamps(self, client: Bugpipe) -> None:
+    def test_updates_have_authors_and_timestamps(self, client: Pyganizer) -> None:
         """
         Verify that each update has an author and a timestamp.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         search = client.search("status:fixed", per_page=5)
@@ -273,7 +318,7 @@ class TestGetIssueUpdates:
 class TestGetComments:
     @staticmethod
     def _find_public_comments(
-        client: Bugpipe, min_comments: int = 1
+        client: Pyganizer, min_comments: int = 1
     ) -> tuple[Issue, CommentsResult]:
         """
         Search for a non-internal issue with at least ``min_comments`` visible
@@ -284,7 +329,7 @@ class TestGetComments:
         fewer comments than the issue's ``comment_count`` field suggests, so
         the actual count is re-checked here.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         :param min_comments: Minimum number of visible comments required.
         :returns: A tuple of the matching :class:`Issue` and its :class:`CommentsResult`.
         """
@@ -309,11 +354,11 @@ class TestGetComments:
 
         pytest.skip("All candidate issues are internal (@google.com)")
 
-    def test_returns_comments_result(self, client: Bugpipe) -> None:
+    def test_returns_comments_result(self, client: Pyganizer) -> None:
         """
         Verify that comments() returns a CommentsResult with expected fields.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         _, result = self._find_public_comments(client)
@@ -322,11 +367,11 @@ class TestGetComments:
         assert result.total_count > 0
         assert result.total_count == len(result.comments) or result.has_more
 
-    def test_returns_comments_in_chronological_order(self, client: Bugpipe) -> None:
+    def test_returns_comments_in_chronological_order(self, client: Pyganizer) -> None:
         """
         Verify that ASC sort returns comments in chronological order.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         candidate, result = self._find_public_comments(client, min_comments=2)
@@ -342,11 +387,11 @@ class TestGetComments:
             if earlier.timestamp and later.timestamp:
                 assert earlier.timestamp <= later.timestamp
 
-    def test_desc_sort_reverses_order(self, client: Bugpipe) -> None:
+    def test_desc_sort_reverses_order(self, client: Pyganizer) -> None:
         """
         Verify that DESC sort returns newest comments first.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         candidate, asc_result = self._find_public_comments(client, min_comments=2)
@@ -356,11 +401,11 @@ class TestGetComments:
         desc_seqs = [c.comment_number for c in desc_result.comments]
         assert asc_seqs == list(reversed(desc_seqs))
 
-    def test_pagination(self, client: Bugpipe) -> None:
+    def test_pagination(self, client: Pyganizer) -> None:
         """
         Verify that pagination returns subsequent comments and eventually ends.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         candidate, _ = self._find_public_comments(client, min_comments=2)
@@ -377,11 +422,11 @@ class TestGetComments:
         assert len(page2.comments) == 1
         assert page1.comments[0].comment_number != page2.comments[0].comment_number
 
-    def test_comments_have_content(self, client: Bugpipe) -> None:
+    def test_comments_have_content(self, client: Pyganizer) -> None:
         """
         Verify that at least one comment has a non-empty body.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         _, result = self._find_public_comments(client)
@@ -389,11 +434,11 @@ class TestGetComments:
         assert len(result.comments) > 0
         assert any(len(comment.body) > 0 for comment in result.comments)
 
-    def test_comment_authors_are_emails(self, client: Bugpipe) -> None:
+    def test_comment_authors_are_emails(self, client: Pyganizer) -> None:
         """
         Verify that comment authors are valid email addresses.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         _, result = self._find_public_comments(client)
@@ -402,23 +447,23 @@ class TestGetComments:
             if comment.author:
                 assert "@" in comment.author
 
-    def test_comment_numbers_are_one_indexed(self, client: Bugpipe) -> None:
+    def test_comment_numbers_are_one_indexed(self, client: Pyganizer) -> None:
         """
         Verify that comment numbers start at 1, not 0.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         _, result = self._find_public_comments(client)
 
         assert result.comments[0].comment_number >= 1
 
-    def test_total_count_matches_returned(self, client: Bugpipe) -> None:
+    def test_total_count_matches_returned(self, client: Pyganizer) -> None:
         """
         Verify that total_count matches the number of comments returned
         when all comments fit in a single page.
 
-        :param client: Bugpipe client.
+        :param client: Pyganizer client.
         """
 
         _, result = self._find_public_comments(client)

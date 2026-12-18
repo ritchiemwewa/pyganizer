@@ -4,22 +4,20 @@ import typing as t
 
 import httpx
 
-from .parser import (
-    __parse_batch_response as parse_batch_response,
-    __parse_comments_response as parse_comments_response,
-    __parse_issue_detail_response as parse_issue_detail_response,
-    __parse_search_response as parse_search_response,
-    __parse_updates_response as parse_updates_response,
+from .parsers import (
+    parse_batch_response,
+    parse_comments_response,
+    parse_issue_detail_response,
+    parse_search_response,
+    parse_updates_response,
 )
 
 if t.TYPE_CHECKING:
-    from httpx import Response
+    from .models import CommentsResult, Issue, IssueUpdatesResult, SearchResult
 
-    from .models import CommentsResult, Issue, IssueUpdatesResult, Results, SearchResult
+__all__ = ["TRACKERS", "Pyganizer"]
 
-__all__ = ["TRACKERS", "Bugpipe"]
-
-TRACKERS: list[dict[str, str | int]] = [
+TRACKERS = [
     {
         "id": 1,
         "slug": "pigweed",
@@ -94,17 +92,13 @@ TRACKERS: list[dict[str, str | int]] = [
 USER_AGENT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
 
-class Bugpipe:
+class Pyganizer:
     """
     Python client for the Google Issue Tracker.
 
-    Wraps the non-public JSON-array API at issuetracker.google.com. Supports
-    searching issues, fetching individual issues, batch fetching, and
-    reading comments/updates.
-
     Can be used as a context manager::
 
-        with Bugpipe() as client:
+        with Pyganizer() as client:
             result = client.search("priority:p1")
 
     :param trackers: Trackers to query. Accepts names (e.g. ``["chromium"]``)
@@ -129,14 +123,14 @@ class Bugpipe:
         parameter details.
         """
 
-        self.base_endpoint: str = "https://issuetracker.google.com/action"
+        self.base_endpoint = "https://issuetracker.google.com/action"
 
-        self.tracker_ids: list[str | int] | None = None
+        self.tracker_ids = None
         if trackers:
             tracker_by_slug = {tracker["slug"]: tracker["id"] for tracker in TRACKERS}
             self.tracker_ids = [tracker_by_slug.get(name, name) for name in trackers]
 
-        self._http = httpx.Client(
+        self.http = httpx.Client(
             headers={
                 "Content-Type": "application/json",
                 "Origin": "https://issuetracker.google.com",
@@ -155,7 +149,7 @@ class Bugpipe:
         it as a context manager.
         """
 
-        self._http.close()
+        self.http.close()
 
     def __enter__(self):
         """
@@ -182,7 +176,7 @@ class Bugpipe:
 
         url = f"{self.base_endpoint}/yes"
         try:
-            response: Response = self._http.get(url)
+            response = self.http.get(url)
             if response.status_code == 200:
                 return response.text.strip()
             return "no"
@@ -207,13 +201,13 @@ class Bugpipe:
         if not query or not query.strip():
             raise ValueError("Search query cannot be empty")
 
-        query_payload: list = (
+        query_payload = (
             [query, None, per_page, page_token]
             if page_token
             else [query, None, per_page]
         )
         tracker_filter = self.tracker_ids if self.tracker_ids else None
-        request_body: list = [
+        request_body = [
             None,
             None,
             None,
@@ -222,9 +216,9 @@ class Bugpipe:
             tracker_filter,
             query_payload,
         ]
-        url: str = f"{self.base_endpoint}/issues/list"
+        url = f"{self.base_endpoint}/issues/list"
 
-        response: Response = self._http.post(url, json=request_body)
+        response = self.http.post(url=url, json=request_body)
         response.raise_for_status()
         return parse_search_response(
             raw_text=response.text, query=query, per_page=per_page
@@ -255,45 +249,51 @@ class Bugpipe:
         :return: The fully populated issue.
         """
 
-        request_body: list = [issue_id, 2, 1]
-        url: str = f"{self.base_endpoint}/issues/{issue_id}/getIssue"
+        request_body = [issue_id, 2, 1]
+        url = f"{self.base_endpoint}/issues/{issue_id}/getIssue"
 
-        response: Response = self._http.post(url=url, json=request_body)
+        response = self.http.post(url=url, json=request_body)
         response.raise_for_status()
         return parse_issue_detail_response(raw_text=response.text)
 
-    def issues(self, issue_ids: list[int]) -> Results[Issue]:
+    def issues(self, issue_ids: list[int]) -> list[Issue]:
         """
         Fetch multiple issues by ID in a single request.
 
         :param issue_ids: List of issue IDs to fetch.
-        :return: The fetched issues (order may not match input), as a list that
-            writes itself out via ``to_json()``/``to_csv()``.
+        :return: The fetched issues. Their order may differ from the input.
         """
 
-        request_body: list = ["b.BatchGetIssuesRequest", None, None, [issue_ids, 2, 2]]
-        url: str = f"{self.base_endpoint}/issues/batch"
+        request_body = ["b.BatchGetIssuesRequest", None, None, [issue_ids, 2, 2]]
+        url = f"{self.base_endpoint}/issues/batch"
 
-        response: Response = self._http.post(url, json=request_body)
+        response = self.http.post(url=url, json=request_body)
         response.raise_for_status()
         return parse_batch_response(raw_text=response.text)
 
-    def issue_updates(self, issue_id: int) -> IssueUpdatesResult:
+    def issue_updates(
+        self,
+        issue_id: int,
+        per_page: int = 1100,
+        page_token: str | None = None,
+    ) -> IssueUpdatesResult:
         """
-        Fetch all updates (comments and field changes) for an issue.
+        Fetch a page of updates (comments and field changes) for an issue.
 
         Returns updates in reverse chronological order (newest first).
         Use ``result.comments`` to get just the comments in chronological order.
 
         :param issue_id: The issue ID to fetch updates for.
+        :param per_page: Number of updates per page. Defaults to 1100.
+        :param page_token: Token from a previous IssueUpdatesResult.
         :return: Updates, total count, and pagination token.
         """
 
-        url: str = f"{self.base_endpoint}/issues/{issue_id}/updates"
-        # currentTrackerId appears unnecessary, issue IDs are unique across all trackers,
-        # and resolve correctly regardless of what tracker is sent to the server.
-        # params=QueryParams({"currentTrackerId": self.tracker_ids[0] if self.tracker_ids else None}),
-        response: Response = self._http.post(url=url, json=[issue_id])
+        url = f"{self.base_endpoint}/issues/{issue_id}/updates"
+        request_body: list = [issue_id, "DESC", per_page]
+        if page_token:
+            request_body.append(page_token)
+        response = self.http.post(url=url, json=request_body)
         response.raise_for_status()
 
         return parse_updates_response(raw_text=response.text)
@@ -318,11 +318,11 @@ class Bugpipe:
         :return: Comments and pagination info.
         """
 
-        url: str = f"{self.base_endpoint}/issues/{issue_id}/listComments"
+        url = f"{self.base_endpoint}/issues/{issue_id}/listComments"
         request_body: list = [issue_id, sort_order, per_page]
         if page_token:
             request_body.append(page_token)
 
-        response: Response = self._http.post(url, json=request_body)
+        response = self.http.post(url=url, json=request_body)
         response.raise_for_status()
         return parse_comments_response(raw_text=response.text)

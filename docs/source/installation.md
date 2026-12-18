@@ -2,10 +2,18 @@
 
 ## From PyPI
 
-Bugpipe is available on PyPI as `bugpipe`. Below are instructions on how to install both the library and CLI utility:
+pyGanizer is available on PyPI as `pyganizer` or `pyganiser`. Below are instructions on how to install both the library and CLI util:
+
+Install the library:
 
 ```shell
-pip install bugpipe
+pip install pyganizer
+```
+
+Install the library with the CLI extra:
+
+```shell
+pip install 'pyganizer[cli]'
 ```
 
 ## Docker Image
@@ -13,10 +21,10 @@ pip install bugpipe
 If you prefer running the CLI utility inside a docker container, a `Dockerfile` is provided.
 
 ```shell
-docker build -t bugpipe-cli .
+docker build -t pyganizer-cli .
 ```
 
-> This assumes your current working directory is `bugpipe/`
+> This assumes your current working directory is `pyganizer/`
 
 ## Nix
 

@@ -3,15 +3,15 @@
 ## Library usage
 
 ```python
-from bugpipe import Bugpipe
+from pyganizer import Pyganizer
 ```
 
 ### Search issues
 
 ```python
 # Search across all public trackers (default)
-with Bugpipe() as client:
-    result = client.search("status:open component:Blink", page_size=10)
+with Pyganizer() as client:
+    result = client.search("status:open component:Blink", per_page=10)
 
     print(f"{result.total_count} total matches")
     for issue in result.issues:
@@ -26,20 +26,20 @@ with Bugpipe() as client:
 
 ```python
 # Search only within the Chromium tracker
-with Bugpipe(trackers=["chromium"]) as client:
+with Pyganizer(trackers=["chromium"]) as client:
     result = client.search("status:open component:Blink")
 ```
 
 ```python
 # Search across Chromium and Fuchsia trackers
-with Bugpipe(trackers=["chromium", "fuchsia"]) as client:
+with Pyganizer(trackers=["chromium", "fuchsia"]) as client:
     result = client.search("status:open")
 ```
 
 ### Get a single issue
 
 ```python
-with Bugpipe() as client:
+with Pyganizer() as client:
     issue = client.issue(40060244)
 
     print(issue.title)
@@ -61,7 +61,7 @@ with Bugpipe() as client:
 ### Batch get issues
 
 ```python
-with Bugpipe() as client:
+with Pyganizer() as client:
     issues = client.issues([40060244, 485912774, 486077869])
 
     for issue in issues:
@@ -71,7 +71,7 @@ with Bugpipe() as client:
 ### Get comments
 
 ```python
-with Bugpipe() as client:
+with Pyganizer() as client:
     result = client.comments(486077869)
 
     for comment in result.comments:
@@ -79,15 +79,21 @@ with Bugpipe() as client:
         print(comment.body)
 ```
 
-### Get full updates
+### Get updates
 
 Updates include both comments and field changes (status changes, priority changes, etc.):
 
 ```python
-with Bugpipe() as client:
+with Pyganizer() as client:
     result = client.issue_updates(486077869)
 
     print(f"{result.total_count} total updates")
+
+    # Fetch the next page of updates
+    if result.has_more:
+        page2 = client.issue_updates(
+            issue_id=486077869, page_token=result.next_page_token
+        )
 
     # Just the comments, in chronological order
     for comment in result.comments:
@@ -102,106 +108,100 @@ with Bugpipe() as client:
             print(f"  Comment: {update.comment.body[:80]}")
 ```
 
-### Export results
+### Work with result data
 
-Every issue and comment writes itself out, and so does the list a read hands back:
+Issues, comments, and updates are dataclasses. Collections are Python lists.
+Use `dataclasses.asdict()` to turn an individual record into a dictionary.
 
 ```python
-with Bugpipe() as client:
-    issues = client.issues([40060244, 485912774, 486077869])
+from dataclasses import asdict
 
-    issues.to_csv("issues.csv")  # one row per issue
-    issues.to_json("issues.json")  # one array
-    issues[0].to_json("issue.json")  # one object
-    issues[0].to_dict()  # the fields as a plain dict
-
-    result = client.search("status:open", page_size=25)
-    result.issues.to_csv("open.csv")
+with Pyganizer() as client:
+    issue = client.issue(issue_id=40060244)
+    data = asdict(obj=issue)
 ```
-
-Missing parent directories are made, and each call returns the path it wrote.
-Enums are written as their names (e.g. `FIXED`, `P1`) and timestamps in ISO form.
 
 ## CLI usage
 
-Run with `python -m bugpipe <command>` or just `bugpipe <command>`.
+Install with `pip install 'pyganizer[cli]'`, then run `pyganizer <command>`.
 
 ### Search
 
 ```bash
 # Search across all public trackers (default)
-bugpipe search "status:open"
+pyganizer search "status:open"
 
 # Combined filters
-bugpipe search "status:open component:Blink"
+pyganizer search "status:open component:Blink"
 
 # Results per page (choices: 25, 50, 100, 250)
-bugpipe search "type:bug" -n 100
+pyganizer search "type:bug" -p 100
 
 # Fetch a total of 200 results, paginating as needed
-bugpipe search "status:open" -l 200
+pyganizer search "status:open" -l 200
 ```
 
 ### Tracker selection
 
-By default, bugpipe searches across all public trackers on issuetracker.google.com. Use `-t/--tracker` to narrow to
+By default, pyganizer searches across all public trackers on issuetracker.google.com. Use `-t/--tracker` to narrow to
 one or more specific trackers (repeat `-t` for multiple):
 
 ```bash
 # Search only Chromium issues
-bugpipe search "status:open" -t chromium
+pyganizer search "status:open" -t chromium
 
 # Search only Fuchsia issues
-bugpipe search "status:open" -t fuchsia
+pyganizer search "status:open" -t fuchsia
 
 # Search across Chromium and Fuchsia
-bugpipe search "status:open" -t chromium -t fuchsia
+pyganizer search "status:open" -t chromium -t fuchsia
 
 # Search ANGLE and Skia issues
-bugpipe search "status:open" -t angle -t skia
+pyganizer search "status:open" -t angle -t skia
 ```
 
 To list all available trackers and their IDs:
 
 ```bash
-bugpipe trackers
+pyganizer trackers
 ```
 
 ### Issue
 
 ```bash
-bugpipe issue 486077869
+pyganizer issue 486077869
 ```
 
 ### Issues (batch)
 
 ```bash
-bugpipe issues 40060244 485912774 486077869
+pyganizer issues 40060244 485912774 486077869
 ```
 
 ### Comments
 
 ```bash
-bugpipe comments 486077869
+pyganizer comments 486077869
 ```
 
 ### Export
 
-The `search`, `issue`, `issues`, and `comments` commands support `-e/--export` (repeatable) for exporting to CSV or JSON files. Every field the tracker sent is
-written, not a chosen few. Exported files are named with a timestamp (e.g. `bugpipe-20260223_012345.csv`):
+Use `-e/--export` with `search`, `issue`, `issues`, or `comments` to write
+JSON, NDJSON, Parquet, Avro, or Feather files. Repeat the flag to write
+multiple formats. Files have timestamped names in the current directory.
 
 ```bash
-bugpipe search "status:open" -n 50 -e csv
-bugpipe issue 486077869 -e json
-
-# Multiple formats in one command
-bugpipe search "status:open" -e csv -e json
+pyganizer search "status:open" -l 50 -e ndjson -e parquet
+pyganizer issue 486077869 --export json
 ```
+
+JSON exports contain an array of records, including single-issue exports.
+The `custom_fields` column contains JSON text.
 
 ### Timeout
 
 Use `--timeout` to set the HTTP request timeout in seconds (default: 30):
 
 ```bash
-bugpipe --timeout 60 search "status:open"
+pyganizer --timeout 60 search "status:open"
 ```

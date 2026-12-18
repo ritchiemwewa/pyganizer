@@ -1,6 +1,6 @@
 # Google Issue Tracker API reference
 
-Bugpipe reads public Google Issue Tracker issues through the JSON API at
+pyGanizer reads public Google Issue Tracker issues through the JSON API at
 `https://issuetracker.google.com/action`. It sends requests without cookies
 or authentication tokens.
 
@@ -67,8 +67,8 @@ IDs below come from the recorded API observations.
 | `365`      | Project Zero | 1638259        | https://project-zero.issues.chromium.org |
 | `391`      | OSS Fuzz     | 1638179        | https://issues.oss-fuzz.com              |
 
-Use `Bugpipe(trackers=None)` to search without a tracker filter, or pass names
-or IDs such as `Bugpipe(trackers=["chromium", "fuchsia"])`. For direct tracker
+Use `Pyganizer(trackers=None)` to search without a tracker filter, or pass names
+or IDs such as `Pyganizer(trackers=["chromium", "fuchsia"])`. For direct tracker
 lookups, pass the numeric ID to `/action/trackers/{id}`.
 
 ## Endpoints
@@ -185,13 +185,14 @@ POST /action/issues/{issue_id}/updates
 POST /action/issues/{issue_id}/updates?currentTrackerId={tracker_id}
 ```
 
-The client sends the short form, which requests updates newest first:
+The client requests updates newest first, with 1100 updates per page by default:
 
 ```text
-[ISSUE_ID]
+[ISSUE_ID, "DESC", PAGE_SIZE, PAGE_TOKEN]
 ```
 
-The API also accepts this format, tested in {doc}`AUDIT.md <audit>`:
+The page token is omitted on the first page. The API also accepts this format,
+tested in {doc}`AUDIT.md <audit>`:
 
 ```text
 [ISSUE_ID, SORT_ORDER, PAGE_SIZE, PAGE_TOKEN, UNKNOWN_FLAG]
@@ -412,7 +413,7 @@ The reference layout has 48 positions. Recorded search responses also include
 The parser reads views at `[46]` and the last modifier at `[47]`.
 Recorded search arrays can place the last modifier at `[46]`.
 The raw fields above include fields that the `Issue` model does not expose.
-See [parser.py](https://github.com/rly0nheart/bugpipe/blob/master/src/bugpipe/api/parser.py) for the fields it extracts.
+See [parsers.py](https://github.com/rly0nheart/pyganizer/blob/master/src/pyganizer/api/parsers.py) for the fields it extracts.
 
 ### Body entry
 
@@ -702,9 +703,8 @@ count. Search totals are approximate. A `null` token marks the last page.
 
 Pass tokens back unchanged. In the client, use
 `next_page(result=search_result)` for searches. For comments, call
-`comments()` with the same issue ID and the result's `next_page_token` as
-`page_token`. The `issue_updates()` method sends one request using the short
-form; it exposes the returned token but does not accept a page token.
+`comments()` or `issue_updates()` with the same issue ID, the same `per_page`,
+and the result's `next_page_token` as `page_token`.
 
 ## Component hierarchy
 

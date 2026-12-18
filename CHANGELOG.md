@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-18
+
+### Added
+
+- Install the CLI and its Polars and Rich dependencies with _pyganizer[cli]_.
+  The base install requires only HTTPX.
+- _issue_updates()_ accepts _per_page_ and _page_token_ for pagination.
+
+### Changed
+
+- Align the library and CLI with Bugpipe 4.0.0 under the Pyganizer name.
+- Models use plain dataclasses and collections use Python lists.
+- Polars renders CLI tables and exports JSON, NDJSON, Parquet, Avro, and Feather.
+- Startup logs omit command-line option values.
+
+### Fixed
+
+- CLI connection failures and failed health checks return a nonzero exit status.
+- Search rejects negative _--limit_ values.
+
 ## [3.1.0] - 2026-09-28
 
 ### Added

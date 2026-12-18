@@ -286,6 +286,12 @@ Tested. The captured browser request used this form:
 | `[3]` | page_token | `str \| null` | Next page token, or `null` for the first page |
 | `[4]` | unknown | `int` | `2` in captured requests; purpose unknown |
 
+On 2026-12-18, public issue `486077869` returned one update for
+`[486077869, "DESC", 1]` and the token `"start_index:1"`. Sending
+`[486077869, "DESC", 1, "start_index:1"]` returned the next update and
+`"start_index:2"`. The update timestamps decreased between pages. The
+trailing browser flag was not needed.
+
 ## 9. Field changes
 
 Tested. These fields appeared in `update[5]` of the initial update
