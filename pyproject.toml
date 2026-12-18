@@ -53,7 +53,7 @@ cli = [
 
 [project.urls]
 Changelog = "https://github.com/rly0nheart/pyganizer/blob/master/CHANGELOG.md"
-Documentation = "https://pyganizer.readthedocs.io"
+Documentation = "https://pyganizer.mwewa.org"
 Repository = "https://github.com/rly0nheart/pyganizer"
 
 [project.scripts]
