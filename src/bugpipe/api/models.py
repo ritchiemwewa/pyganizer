@@ -1,26 +1,9 @@
-"""
-Data models for the Google Issue Tracker.
+"""Data models for the Google Issue Tracker."""
 
-Every model here carries the fields the API sends, and writes itself out::
-
-    with Bugpipe() as client:
-        issues = client.issues([40060244, 486077869])
-
-        issues.to_csv("issues.csv")        # one row per issue
-        issues[0].to_json("issue.json")    # one object
-        issues[0].to_dict()                # the fields as a plain dict
-
-A read that hands back several items hands back a :class:`Results` list, which
-writes itself out the same way one item does.
-"""
-
-import csv
 import enum
-import json
 import typing as t
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 
 __all__ = [
     "CUSTOM_FIELD_IDS",
@@ -29,235 +12,27 @@ __all__ = [
     "Comment",
     "CommentsResult",
     "CustomFieldValue",
-    "Exportable",
     "FieldChange",
     "Issue",
     "IssueType",
     "IssueUpdate",
     "IssueUpdatesResult",
     "Priority",
-    "Results",
     "SearchResult",
     "Severity",
     "Status",
-    "UnquotedValue",
 ]
 
 
-class UnquotedValue(str):
+class IntEnumWithFallback(enum.IntEnum):
     """
-    One field value that prints as itself, without the quotes a string carries.
+    Create a fallback member when the API returns an unrecognised integer.
 
-    An enum name and a timestamp are values, not prose, so they read better
-    unquoted: ``status=FIXED``, not ``status='FIXED'``.
-    """
-
-    def __repr__(self) -> str:
-        return str(self)
-
-
-def _for_console(value: t.Any) -> t.Any:
-    """
-    Swap a single field value for how it reads on screen.
-
-    An enum shows its name rather than its numeric repr, and a datetime its
-    ISO form rather than the constructor call, both unquoted.
-
-    :param value: A field value.
-    :return: The readable form of the value.
+    Its name combines ``unknown_prefix`` with the integer, such as ``UNKNOWN_99``.
+    Subclasses can override the prefix.
     """
 
-    if isinstance(value, enum.Enum):
-        return UnquotedValue(value.name)
-    if isinstance(value, datetime):
-        return UnquotedValue(value.isoformat())
-    return value
-
-
-def _for_file(value: t.Any) -> t.Any:
-    """
-    Reduce a field value to something JSON and CSV can both hold.
-
-    Enums become their names, datetimes their ISO form, and nested
-    dataclasses, lists, and dicts are converted item by item.
-
-    :param value: A field value.
-    :return: The plain form of the value.
-    """
-
-    if isinstance(value, enum.Enum):
-        return value.name
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if is_dataclass(value) and not isinstance(value, type):
-        return {f.name: _for_file(getattr(value, f.name)) for f in fields(value)}
-    if isinstance(value, dict):
-        return {key: _for_file(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_for_file(item) for item in value]
-    return value
-
-
-def _writable_path(path: str) -> Path:
-    """
-    Make the parent directory of an output path when it is missing.
-
-    :param path: Output file path.
-    :return: The path, ready to write to.
-    """
-
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    return target
-
-
-def _write_json(path: str, data: t.Any, indent: int) -> str:
-    """
-    Write ``data`` to a JSON file and return the path written.
-
-    :param path: Output file path. Missing parent directories are made.
-    :param data: JSON-serialisable value.
-    :param indent: Spaces to indent by. ``0`` writes it on one line.
-    :return: The path written.
-    """
-
-    target = _writable_path(path)
-    target.write_text(
-        json.dumps(data, indent=indent or None, ensure_ascii=False), encoding="utf-8"
-    )
-    return str(target)
-
-
-class Exportable:
-    """
-    Writes a dataclass out as a dict, or to a JSON or CSV file, and prints it
-    with its enums and timestamps read as text.
-
-    Only the dataclass's own fields are covered; properties such as
-    :attr:`Issue.url` are left out.
-    """
-
-    __dataclass_fields__: t.ClassVar[dict[str, t.Any]]
-
-    def __rich_repr__(self) -> t.Iterator[tuple[str, t.Any]]:
-        for f in fields(self):
-            yield f.name, _for_console(getattr(self, f.name))
-
-    def to_dict(self) -> dict[str, t.Any]:
-        """
-        Return the item's fields as a plain dict.
-
-        :return: Every field, with enums, datetimes, and nested dataclasses
-            reduced to plain values.
-        """
-
-        return {f.name: _for_file(getattr(self, f.name)) for f in fields(self)}
-
-    def to_json(self, path: str, indent: int = 4) -> str:
-        """
-        Write the item to a JSON file as one object.
-
-        :param path: Output file path. Missing parent directories are made.
-        :param indent: Spaces to indent by. ``0`` writes it on one line.
-        :return: The path written.
-        """
-
-        return _write_json(path=path, data=self.to_dict(), indent=indent)
-
-    def to_csv(self, path: str) -> str:
-        """
-        Write the item to a CSV file as one row.
-
-        :param path: Output file path. Missing parent directories are made.
-        :return: The path written.
-        """
-
-        return Results([self]).to_csv(path)
-
-
-class Results[T: Exportable](list[T]):
-    """
-    The list of items a read hands back. It writes itself out the way one item does.
-
-    It is a plain list, so it indexes, slices, and iterates as always. It just
-    also carries :meth:`to_dict`, :meth:`to_json`, and :meth:`to_csv`::
-
-        issues = client.issues([40060244, 486077869])
-
-        issues.to_csv("issues.csv")
-        issues[0].to_json("first.json")
-    """
-
-    @staticmethod
-    def _as_cell(value: t.Any) -> t.Any:
-        """
-        Make one value fit in a CSV cell.
-
-        A cell holds text, so nested lists and dicts go in as JSON rather than
-        as a Python repr, which keeps them readable by whatever opens the file next.
-
-        :param value: A field value.
-        :return: The value, or its JSON form when it nests.
-        """
-
-        if isinstance(value, (dict, list)):
-            return json.dumps(value, ensure_ascii=False)
-        return value
-
-    def to_dict(self) -> list[dict[str, t.Any]]:
-        """
-        Return the items as a list of plain dicts.
-
-        :return: One dict of fields per item.
-        """
-
-        return [item.to_dict() for item in self]
-
-    def to_json(self, path: str, indent: int = 4) -> str:
-        """
-        Write the items to a JSON file as one array.
-
-        :param path: Output file path. Missing parent directories are made.
-        :param indent: Spaces to indent by. ``0`` writes it on one line.
-        :return: The path written.
-        """
-
-        return _write_json(path=path, data=self.to_dict(), indent=indent)
-
-    def to_csv(self, path: str) -> str:
-        """
-        Write the items to a CSV file, one row each.
-
-        The columns are the union of every row's keys, in the order they were
-        first seen, since items of the same kind can still carry different fields.
-
-        :param path: Output file path. Missing parent directories are made.
-        :return: The path written.
-        """
-
-        target = _writable_path(path)
-        rows = self.to_dict()
-
-        fieldnames = list(dict.fromkeys(key for row in rows for key in row))
-
-        with target.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=fieldnames)
-            writer.writeheader()
-            for row in rows:
-                writer.writerow(
-                    {key: self._as_cell(value) for key, value in row.items()}
-                )
-        return str(target)
-
-
-class _LenientIntEnum(enum.IntEnum):
-    """
-    IntEnum that synthesises a member for values the API sends but we don't know.
-
-    The member is named ``<prefix><value>``, where subclasses set the prefix.
-    """
-
-    _unknown_prefix = enum.nonmember("UNKNOWN_")
+    unknown_prefix = enum.nonmember("UNKNOWN_")
 
     @classmethod
     def _missing_(cls, value):
@@ -271,12 +46,12 @@ class _LenientIntEnum(enum.IntEnum):
         value = t.cast(int, value)
         # noinspection PyTypeChecker
         obj = int.__new__(cls, value)
-        obj._name_ = f"{cls._unknown_prefix}{value}"
+        obj._name_ = f"{cls.unknown_prefix}{value}"
         obj._value_ = value
         return obj
 
 
-class Status(_LenientIntEnum):
+class Status(IntEnumWithFallback):
     """
     Issue status values used by the Google Issue Tracker.
 
@@ -305,7 +80,7 @@ class Status(_LenientIntEnum):
         return self in (Status.NEW, Status.ASSIGNED, Status.ACCEPTED)
 
 
-class Priority(_LenientIntEnum):
+class Priority(IntEnumWithFallback):
     """
     Issue priority levels. P0 is the most urgent, P4 is the lowest.
 
@@ -318,10 +93,10 @@ class Priority(_LenientIntEnum):
     P3 = 3
     P4 = 4
 
-    _unknown_prefix = enum.nonmember("P")
+    unknown_prefix = enum.nonmember("P")
 
 
-class Severity(_LenientIntEnum):
+class Severity(IntEnumWithFallback):
     """
     Issue severity levels. S0 is the most severe, S4 is the lowest.
 
@@ -335,10 +110,10 @@ class Severity(_LenientIntEnum):
     S3 = 3
     S4 = 4
 
-    _unknown_prefix = enum.nonmember("S")
+    unknown_prefix = enum.nonmember("S")
 
 
-class IssueType(_LenientIntEnum):
+class IssueType(IntEnumWithFallback):
     """
     Issue type categories.
 
@@ -352,10 +127,10 @@ class IssueType(_LenientIntEnum):
     PROCESS = 5
     VULNERABILITY = 6
 
-    _unknown_prefix = enum.nonmember("TYPE_")
+    unknown_prefix = enum.nonmember("TYPE_")
 
 
-class AttachmentRestriction(_LenientIntEnum):
+class AttachmentRestriction(IntEnumWithFallback):
     """
     Access restriction levels for issue attachments.
 
@@ -404,7 +179,7 @@ CUSTOM_FIELD_IDS: dict[int, str] = {
 
 
 @dataclass
-class CustomFieldValue(Exportable):
+class CustomFieldValue:
     """
     A single custom field value that didn't map to a known attribute.
 
@@ -422,7 +197,7 @@ class CustomFieldValue(Exportable):
 
 
 @dataclass
-class Issue(Exportable):
+class Issue:
     """
     A single issue from the Google Issue Tracker.
 
@@ -547,7 +322,7 @@ class Issue(Exportable):
 
 
 @dataclass
-class Comment(Exportable):
+class Comment:
     """
     A single comment on an issue.
 
@@ -588,7 +363,7 @@ class Comment(Exportable):
 
 
 @dataclass
-class Attachment(Exportable):
+class Attachment:
     """
     A file attached to an issue update.
 
@@ -622,7 +397,7 @@ class CommentsResult:
         next_page_token: Token for fetching the next page, if there are more.
     """
 
-    comments: Results[Comment]
+    comments: list[Comment]
     total_count: int
     next_page_token: str | None = None
 
@@ -636,7 +411,7 @@ class CommentsResult:
 
 
 @dataclass
-class FieldChange(Exportable):
+class FieldChange:
     """
     A single field change within an issue update.
 
@@ -652,7 +427,7 @@ class FieldChange(Exportable):
 
 
 @dataclass
-class IssueUpdate(Exportable):
+class IssueUpdate:
     """
     An issue update entry. May contain a comment, field changes, or both.
 
@@ -689,21 +464,21 @@ class IssueUpdatesResult:
         next_page_token: Token for fetching the next page, if there are more.
     """
 
-    updates: Results[IssueUpdate]
+    updates: list[IssueUpdate]
     total_count: int
     next_page_token: str | None = None
 
     @property
-    def comments(self) -> Results[Comment]:
+    def comments(self) -> list[Comment]:
         """
         Only the updates that have comments, in chronological order (oldest first).
         """
 
-        return Results(
+        return [
             update.comment
             for update in reversed(self.updates)
             if update.comment is not None
-        )
+        ]
 
     @property
     def has_more(self) -> bool:
@@ -727,7 +502,7 @@ class SearchResult:
         per_page: The page size used for this search (stored for pagination).
     """
 
-    issues: Results[Issue]
+    issues: list[Issue]
     total_count: int
     next_page_token: str | None = None
     query: str = ""

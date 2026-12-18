@@ -1,3 +1,3 @@
-from . import client, models, parser
+from . import client, models, parsers
 
-__all__ = ["client", "models", "parser"]
+__all__ = ["client", "models", "parsers"]

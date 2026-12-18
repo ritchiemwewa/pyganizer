@@ -11,7 +11,6 @@ Quick Start
 
    bugpipe search "status:open" -l 25 -t chromium -t webrtc -t fuchsia
 
-
 .. code-block:: python
 
    from bugpipe import Bugpipe
@@ -20,6 +19,7 @@ Quick Start
    results = client.search(query="status:open priority:p1", per_page=25)
    for issue in results.issues:
      print(f"#{issue.id} [{issue.status.name}] {issue.title}")
+   client.close()
 
 
 .. toctree::

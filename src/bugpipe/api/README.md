@@ -412,7 +412,7 @@ The reference layout has 48 positions. Recorded search responses also include
 The parser reads views at `[46]` and the last modifier at `[47]`.
 Recorded search arrays can place the last modifier at `[46]`.
 The raw fields above include fields that the `Issue` model does not expose.
-See [parser.py](https://github.com/rly0nheart/bugpipe/blob/master/src/bugpipe/api/parser.py) for the fields it extracts.
+See [parsers.py](parsers.py) for the fields it extracts.
 
 ### Body entry
 

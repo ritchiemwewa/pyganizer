@@ -10,7 +10,7 @@ from rich.status import Status
 from ..api.client import TRACKERS, Bugpipe
 from . import metadata, update_checker
 from .commands import parse_args
-from .output import FAIL, INFO, WARN, console, display
+from .output.printer import FAIL, INFO, WARN, console, display
 
 
 def create_client(args: argparse.Namespace, status: Status):
@@ -52,6 +52,12 @@ def start():
 
     args = parse_args()
 
+    console.print(f"""
+▌       ▘
+▛▌▌▌▛▌▛▌▌▛▌█▌
+▙▌▙▌▙▌▙▌▌▙▌▙▖
+    ▄▌▌  ▌{metadata.version[:3]}""")
+
     if args.command == "trackers":
         display(output=TRACKERS, prettified=args.raw, no_pager=args.no_pager)
         console.print(f"\n{len(TRACKERS)} trackers available")
@@ -69,14 +75,14 @@ def start():
         )
         overrides_text: str = f" ({overrides})" if overrides else ""
         console.log(
-            f"{INFO} Started bugpipe CLI {metadata.version[:3]}{overrides_text} "
-            f"at {datetime.now().astimezone().strftime('%x %X')}"
+            f"{INFO} Started bugpipe{overrides_text} "
+            f"at {datetime.now().astimezone().strftime('%x, %X')}"
         )
         with console.status("[dim]Initialising…[/dim]") as status:
             update_checker.check(status=status)
             create_client(args=args, status=status)
     except KeyboardInterrupt:
-        console.log(f"{WARN} User interrupted ([bold yellow]CTRL+C[/bold yellow])")
+        console.log(f"{WARN} User interrupted ([bold yellow]Ctrl+C[/bold yellow])")
         sys.exit(0)
     except httpx.ConnectError as err:
         console.log(f"{FAIL} {err}")

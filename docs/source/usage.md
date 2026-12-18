@@ -102,25 +102,18 @@ with Bugpipe() as client:
             print(f"  Comment: {update.comment.body[:80]}")
 ```
 
-### Export results
+### Work with result data
 
-Every issue and comment writes itself out, and so does the list a read hands back:
+Issues, comments, and updates are dataclasses. Collections are Python lists.
+Use `dataclasses.asdict()` to turn an individual record into a dictionary.
 
 ```python
+from dataclasses import asdict
+
 with Bugpipe() as client:
-    issues = client.issues([40060244, 485912774, 486077869])
-
-    issues.to_csv("issues.csv")  # one row per issue
-    issues.to_json("issues.json")  # one array
-    issues[0].to_json("issue.json")  # one object
-    issues[0].to_dict()  # the fields as a plain dict
-
-    result = client.search("status:open", page_size=25)
-    result.issues.to_csv("open.csv")
+    issue = client.issue(issue_id=40060244)
+    data = asdict(obj=issue)
 ```
-
-Missing parent directories are made, and each call returns the path it wrote.
-Enums are written as their names (e.g. `FIXED`, `P1`) and timestamps in ISO form.
 
 ## CLI usage
 
@@ -187,16 +180,17 @@ bugpipe comments 486077869
 
 ### Export
 
-The `search`, `issue`, `issues`, and `comments` commands support `-e/--export` (repeatable) for exporting to CSV or JSON files. Every field the tracker sent is
-written, not a chosen few. Exported files are named with a timestamp (e.g. `bugpipe-20260223_012345.csv`):
+Use `-e/--export` with `search`, `issue`, `issues`, or `comments` to write
+JSON, NDJSON, Parquet, Avro, or Feather files. Repeat the flag to write
+multiple formats. Files have timestamped names in the current directory.
 
 ```bash
-bugpipe search "status:open" -n 50 -e csv
-bugpipe issue 486077869 -e json
-
-# Multiple formats in one command
-bugpipe search "status:open" -e csv -e json
+bugpipe search "status:open" -l 50 -e ndjson -e parquet
+bugpipe issue 486077869 --export json
 ```
+
+JSON exports contain an array of records, including single-issue exports.
+The `custom_fields` column contains JSON text.
 
 ### Timeout
 

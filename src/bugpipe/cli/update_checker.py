@@ -123,7 +123,7 @@ def check(
         f"was released on {release_date[:10]}." if release_date else "is available."
     )
 
-    from .output import console
+    from .output.printer import console
 
     console.log(f"[bold blue]⬆[/bold blue] {message}")
 

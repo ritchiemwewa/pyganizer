@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-12-15
+
+### Added
+
+- _-e/--export_ now supports NDJSON, Parquet, Avro, and Feather.
+
+### Changed
+
+- Collections of issues, comments, and updates now use standard Python lists.
+  Use _dataclasses.asdict()_ to convert an individual record to a dictionary.
+- Renamed _bugpipe.api.parser_ to _bugpipe.api.parsers_.
+- Polars renders CLI tables and writes all exports.
+- JSON exports contain an array of records, including exports of a single issue.
+  The _custom_fields_ column stores JSON text in all export formats.
+
+### Removed
+
+- The library methods _to_dict()_, _to_json()_, and _to_csv()_, along with
+  the _Exportable_ and _Results_ classes. Use the CLI's _-e/--export_ option
+  to write files.
+- CSV export from the CLI.
+
 ## [3.1.0] - 2026-09-28
 
 ### Added

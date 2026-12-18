@@ -5,9 +5,9 @@ import typing as t
 from datetime import datetime
 
 from ..api.client import TRACKERS, Bugpipe
-from ..api.models import Results
 from . import metadata
-from .output import FAIL, INFO, OK, console, display, export
+from .output import writer
+from .output.printer import FAIL, INFO, OK, console, display
 
 if t.TYPE_CHECKING:
     from rich.status import Status
@@ -60,14 +60,13 @@ def parse_args() -> argparse.Namespace:
         action="version",
         version=f"{metadata.pkg_name} {metadata.version}",
     )
-    # Shared by commands that return issue data.
     export_parser = argparse.ArgumentParser(add_help=False)
     export_parser.add_argument(
         "-e",
         "--export",
         action="append",
-        choices=["csv", "json"],
-        help="export format (repeatable)",
+        choices=writer.EXPORT_FORMATS,
+        help="export output to a file in the specified format (repeatable)",
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -140,11 +139,13 @@ def parse_args() -> argparse.Namespace:
     echo_parser.set_defaults(func=echo)
 
     args = parser.parse_args()
-    args.overrides = __arg_overrides(args, parser, subparsers.choices[args.command])
+    args.overrides = arg_overrides(args, parser, subparsers.choices[args.command])
     return args
 
 
-def __arg_overrides(args: argparse.Namespace, *parsers: argparse.ArgumentParser) -> dict:
+def arg_overrides(
+    args: argparse.Namespace, *parsers: argparse.ArgumentParser
+) -> dict:
     """
     Collect the options whose value differs from their default.
 
@@ -181,7 +182,7 @@ def search(client: Bugpipe, args: argparse.Namespace, status: Status):
         f"[dim][bold]Searching [italic]{tracker_label}[/] issues for [bold green]{query}[/bold green]…[/dim]"
     )
     result: SearchResult = client.search(query=query, per_page=per_page)
-    issues: Results[Issue] = Results(result.issues)
+    issues = result.issues.copy()
 
     while limit is not None and result.has_more and len(issues) < limit:
         status.update(
@@ -193,7 +194,7 @@ def search(client: Bugpipe, args: argparse.Namespace, status: Status):
         result = page
         issues.extend(result.issues)
     if limit is not None:
-        issues = Results(issues[:limit])
+        issues = issues[:limit]
 
     console.log(
         f"{OK} Got {len(issues)} of ~{result.total_count}+ issues for '{query}'"
@@ -203,10 +204,12 @@ def search(client: Bugpipe, args: argparse.Namespace, status: Status):
     display(output=issues, prettified=args.raw, no_pager=args.no_pager)
 
     if args.export:
-        export(output=issues, formats=args.export)
+        writer.write(output=issues, formats=args.export)
 
     if result.has_more:
-        console.log(f"{INFO} ~{result.total_count - len(issues)}+ more results available")
+        console.log(
+            f"{INFO} ~{result.total_count - len(issues)}+ more results available"
+        )
 
 
 def issue(client: Bugpipe, args: argparse.Namespace, status: Status):
@@ -225,7 +228,7 @@ def issue(client: Bugpipe, args: argparse.Namespace, status: Status):
     status.stop()
     display(output=issue, prettified=args.raw, no_pager=args.no_pager)
     if args.export:
-        export(output=issue, formats=args.export)
+        writer.write(output=issue, formats=args.export)
 
 
 def issues(client: Bugpipe, args: argparse.Namespace, status: Status):
@@ -239,12 +242,12 @@ def issues(client: Bugpipe, args: argparse.Namespace, status: Status):
 
     issue_ids: list[int] = args.issue_ids
     status.update(f"[dim]Getting issues {issue_ids}…[/]")
-    issues: Results[Issue] = client.issues(issue_ids=issue_ids)
+    issues = client.issues(issue_ids=issue_ids)
 
     status.stop()
     display(output=issues, prettified=args.raw, no_pager=args.no_pager)
     if args.export:
-        export(output=issues, formats=args.export)
+        writer.write(output=issues, formats=args.export)
 
 
 def comments(client: Bugpipe, args: argparse.Namespace, status: Status):
@@ -265,7 +268,7 @@ def comments(client: Bugpipe, args: argparse.Namespace, status: Status):
     console.print(f"Issue #{issue_id} — {len(result.comments)} comments\n")
     display(output=result.comments, prettified=args.raw, no_pager=args.no_pager)
     if args.export:
-        export(output=result.comments, formats=args.export)
+        writer.write(output=result.comments, formats=args.export)
 
 
 # noinspection PyUnusedLocal
