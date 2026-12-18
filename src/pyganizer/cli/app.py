@@ -13,7 +13,7 @@ from rich.status import Status
 
 from ..api.client import TRACKERS, Pyganizer
 from . import output, update_checker
-from .output import FAIL, INFO, OK, WARN, console, display
+from .output import FAIL, INFO, OK, WARN, console
 
 if t.TYPE_CHECKING:
     from ..api.models import CommentsResult, Issue, SearchResult
@@ -187,10 +187,10 @@ def search(client: Pyganizer, args: argparse.Namespace, status: Status):
     )
     console.print("[dim]…[/]")
     status.stop()
-    display(output=issues, prettified=args.raw, no_pager=args.no_pager)
+    output.printer(output=issues, as_raw=args.raw, no_pager=args.no_pager)
 
     if args.export:
-        output.write(output=issues, formats=args.export)
+        output.writer(output=issues, formats=args.export)
 
     if result.has_more:
         console.log(
@@ -212,9 +212,9 @@ def issue(client: Pyganizer, args: argparse.Namespace, status: Status):
     issue: Issue = client.issue(issue_id=issue_id)
 
     status.stop()
-    display(output=issue, prettified=args.raw, no_pager=args.no_pager)
+    output.printer(output=issue, as_raw=args.raw, no_pager=args.no_pager)
     if args.export:
-        output.write(output=issue, formats=args.export)
+        output.writer(output=issue, formats=args.export)
 
 
 def issues(client: Pyganizer, args: argparse.Namespace, status: Status):
@@ -231,9 +231,9 @@ def issues(client: Pyganizer, args: argparse.Namespace, status: Status):
     issues = client.issues(issue_ids=issue_ids)
 
     status.stop()
-    display(output=issues, prettified=args.raw, no_pager=args.no_pager)
+    output.printer(output=issues, as_raw=args.raw, no_pager=args.no_pager)
     if args.export:
-        output.write(output=issues, formats=args.export)
+        output.writer(output=issues, formats=args.export)
 
 
 def comments(client: Pyganizer, args: argparse.Namespace, status: Status):
@@ -252,9 +252,9 @@ def comments(client: Pyganizer, args: argparse.Namespace, status: Status):
 
     status.stop()
     console.print(f"Issue #{issue_id} — {len(result.comments)} comments\n")
-    display(output=result.comments, prettified=args.raw, no_pager=args.no_pager)
+    output.printer(output=result.comments, as_raw=args.raw, no_pager=args.no_pager)
     if args.export:
-        output.write(output=result.comments, formats=args.export)
+        output.writer(output=result.comments, formats=args.export)
 
 
 # noinspection PyUnusedLocal
@@ -308,7 +308,7 @@ def run():
     args = parse_args()
 
     if args.command == "trackers":
-        display(output=TRACKERS, prettified=args.raw, no_pager=args.no_pager)
+        output.printer(output=TRACKERS, as_raw=args.raw, no_pager=args.no_pager)
         console.print(f"\n{len(TRACKERS)} trackers available")
         return
 

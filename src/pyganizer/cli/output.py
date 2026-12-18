@@ -24,9 +24,16 @@ __all__ = [
     "OK",
     "WARN",
     "console",
-    "display",
-    "write",
 ]
+
+FILE_WRITERS = {
+    "json": pl.DataFrame.write_json,
+    "ndjson": pl.DataFrame.write_ndjson,
+    "parquet": pl.DataFrame.write_parquet,
+    "avro": pl.DataFrame.write_avro,
+    "feather": pl.DataFrame.write_ipc,
+}
+EXPORT_FORMATS = tuple(FILE_WRITERS)
 
 #: Display column names and corresponding issue fields.
 ISSUE_COLUMNS = {
@@ -73,6 +80,91 @@ def prettify(*, output: t.Any) -> Group | None:
     return Group(*blocks[:-1], fit=False)
 
 
+def printer(
+    *,
+    output: list[dict] | list[Issue] | list[Comment] | Issue | Comment,
+    no_pager: bool = False,
+    as_raw: bool = False,
+) -> None:
+    """
+    Print and page the output in the terminal.
+
+    :param output: A single issue or comment, a list of issues or comments,
+        or a list of dicts.
+    :param no_pager: Print straight to the terminal instead of paging.
+    :param as_raw: Print results as raw/prettified dataclasses.
+    """
+
+    if not (
+        isinstance(output, (Issue, Comment))
+        or isinstance(output, list)
+        and (
+            all(isinstance(item, (Issue, Comment)) for item in output)
+            or all(isinstance(item, dict) for item in output)
+        )
+    ):
+        raise ValueError(f"Unexpected value type for param `output`: {type(output)}")
+
+    if not output:
+        console.log(f"{WARN} Nothing to print.")
+        return
+
+    render: Group | str | None
+    if as_raw:
+        render = prettify(output=output)
+    else:
+        frame = to_dataframe(rows=display_rows(rows=output))
+        max_string_length = frame.select(
+            pl.max_horizontal(pl.lit(1), pl.col(pl.String).str.len_chars().max())
+        ).item()
+        with pl.Config(
+            tbl_rows=-1,
+            tbl_cols=-1,
+            tbl_width_chars=console.width,
+            fmt_str_lengths=max_string_length,
+        ):
+            render = str(frame)
+
+    if not no_pager and not console.is_terminal:
+        console.print(f"{WARN} Not a TTY — output won't be paged.")
+    with (
+        console.pager(styles=True)
+        if not no_pager and console.is_terminal
+        else nullcontext()
+    ):
+        console.print(render, markup=False)
+
+
+def writer(
+    *, output: Issue | Comment | list[Issue] | list[Comment], formats: list[str]
+) -> None:
+    """
+    Write results to timestamped files in the current directory.
+
+    :param output: A single result or a list of results.
+    :param formats: Output formats chosen from :data:`EXPORT_FORMATS`.
+    """
+
+    if not output:
+        return
+
+    records = output if isinstance(output, list) else [output]
+    frame = to_dataframe(
+        rows=[asdict(obj=record) for record in records], record=records[0]
+    )
+    base = f"pyganizer-{datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')}"
+    for fmt in formats:
+        file_writer = FILE_WRITERS.get(fmt)
+        if file_writer is None:
+            continue
+        path = Path(f"{base}.{fmt}")
+        file_writer(frame, file=path)
+        size = filesize.decimal(size=path.stat().st_size)
+        console.print(
+            f"{OK} Wrote {size} of {fmt.upper()} to [link={path.resolve().as_uri()}]{path}[/link]"
+        )
+
+
 def display_rows(
     *, rows: t.Sequence[dict | Issue | Comment] | Issue | Comment
 ) -> list[dict]:
@@ -104,71 +196,6 @@ def display_rows(
         else:
             dicts.append(row)
     return dicts
-
-
-def display(
-    *,
-    output: list[dict] | list[Issue] | list[Comment] | Issue | Comment,
-    no_pager: bool = False,
-    prettified: bool = False,
-) -> None:
-    """
-    Show a result, paging it in a terminal.
-
-    :param output: A single issue or comment, a list of issues or comments,
-        or a list of dicts.
-    :param no_pager: Print straight to the terminal instead of paging.
-    :param prettified: Print results as prettified dataclasses.
-    """
-
-    if not (
-        isinstance(output, (Issue, Comment))
-        or isinstance(output, list)
-        and (
-            all(isinstance(item, (Issue, Comment)) for item in output)
-            or all(isinstance(item, dict) for item in output)
-        )
-    ):
-        raise ValueError(f"Unexpected value type for param `output`: {type(output)}")
-
-    if not output:
-        console.log(f"{WARN} Nothing to print.")
-        return
-
-    render: Group | str | None
-    if prettified:
-        render = prettify(output=output)
-    else:
-        frame = to_dataframe(rows=display_rows(rows=output))
-        max_string_length = frame.select(
-            pl.max_horizontal(pl.lit(1), pl.col(pl.String).str.len_chars().max())
-        ).item()
-        with pl.Config(
-            tbl_rows=-1,
-            tbl_cols=-1,
-            tbl_width_chars=console.width,
-            fmt_str_lengths=max_string_length,
-        ):
-            render = str(frame)
-
-    if not no_pager and not console.is_terminal:
-        console.print(f"{WARN} Not a TTY — output won't be paged.")
-    with (
-        console.pager(styles=True)
-        if not no_pager and console.is_terminal
-        else nullcontext()
-    ):
-        console.print(render, markup=False)
-
-
-WRITERS = {
-    "json": pl.DataFrame.write_json,
-    "ndjson": pl.DataFrame.write_ndjson,
-    "parquet": pl.DataFrame.write_parquet,
-    "avro": pl.DataFrame.write_avro,
-    "feather": pl.DataFrame.write_ipc,
-}
-EXPORT_FORMATS = tuple(WRITERS)
 
 
 def to_serializable(*, value: t.Any) -> t.Any:
@@ -226,33 +253,3 @@ def to_dataframe(
             field.name: types.get(field.type, pl.String) for field in fields(record)
         }
     return pl.from_dicts(data=data, schema=schema, infer_schema_length=None)
-
-
-def write(
-    *, output: Issue | Comment | list[Issue] | list[Comment], formats: list[str]
-) -> None:
-    """
-    Write results to timestamped files in the current directory.
-
-    :param output: A single result or a list of results.
-    :param formats: Output formats chosen from :data:`EXPORT_FORMATS`.
-    """
-
-    if not output:
-        return
-
-    records = output if isinstance(output, list) else [output]
-    frame = to_dataframe(
-        rows=[asdict(obj=record) for record in records], record=records[0]
-    )
-    base = f"pyganizer-{datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')}"
-    for fmt in formats:
-        file_writer = WRITERS.get(fmt)
-        if file_writer is None:
-            continue
-        path = Path(f"{base}.{fmt}")
-        file_writer(frame, file=path)
-        size = filesize.decimal(size=path.stat().st_size)
-        console.print(
-            f"{OK} Wrote {size} of {fmt.upper()} to [link={path.resolve().as_uri()}]{path}[/link]"
-        )
