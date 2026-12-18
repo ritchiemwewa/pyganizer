@@ -25,4 +25,4 @@ with Pyganizer(trackers=["chromium", "webrtc", "fuchsia"]) as client:
 
 ## Documentation
 
-Refer to [the docs](https://pyganizer.readthedocs.io) for installation, usage and api reference.
+Refer to [the docs](https://pyganizer.mwewa.org) for installation, usage and api reference.
