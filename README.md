@@ -1,5 +1,5 @@
 <p align="center">
-<img alt="Pyganizer logo" src="https://raw.githubusercontent.com/rly0nheart/pyganizer/master/assets/pyganizer.png" width="150" height="150">
+<img alt="pyGanizer logo" src="https://raw.githubusercontent.com/ritchiemwewa/pyganizer/refs/heads/master/assets/pyganizer.png">
 <br>
 <br>
 Unofficial Python client for the Google Issue Tracking system (Buganizer)
