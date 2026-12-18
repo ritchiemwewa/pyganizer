@@ -52,11 +52,12 @@ cli = [
 ]
 
 [project.urls]
-Changelog = "https://github.com/rly0nheart/pyganizer/blob/master/CHANGELOG.md"
+Changelog = "https://github.com/ritchiemwewa/pyganizer/blob/master/CHANGELOG.md"
 Documentation = "https://pyganizer.mwewa.org"
-Repository = "https://github.com/rly0nheart/pyganizer"
+Repository = "https://github.com/ritchiemwewa/pyganizer"
 
 [project.scripts]
+pyganiser = "pyganizer.cli:start"
 pyganizer = "pyganizer.cli:start"
 
 [build-system]
