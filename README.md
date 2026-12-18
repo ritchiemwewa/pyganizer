@@ -11,7 +11,7 @@ Install the library with `pip install pyganizer`, or include the CLI with
 `pip install 'pyganizer[cli]'`.
 
 ```bash
-pyganizer search "status:open" -p 25 -t chromium -t webrtc -t fuchsia
+pyganizer search "status:open" --per-page 25 -t chromium -t webrtc -t fuchsia
 ```
 
 ```python
