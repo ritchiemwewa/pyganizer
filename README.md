@@ -1,9 +1,6 @@
-<p align="center">
-<img alt="pyGanizer logo" src="https://raw.githubusercontent.com/ritchiemwewa/pyganizer/refs/heads/master/assets/pyganizer.png">
-<br>
-<br>
+![pyGanizer](https://raw.githubusercontent.com/ritchiemwewa/pyganizer/refs/heads/master/assets/pyganizer.png)
+
 Unofficial Python client for the Google Issue Tracking system (Buganizer)
-</p>
 
 ## Quick Start
 

@@ -1,6 +1,6 @@
 [project]
 name = "pyganizer"
-version = "0.1.1"
+version = "0.1.2"
 description = "Unofficial Python client for the Google Issue Tracking system (Buganizer)."
 readme = "README.md"
 license = "MIT"
