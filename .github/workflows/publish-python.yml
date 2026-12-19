@@ -15,6 +15,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
 
+    outputs:
+      version: ${{ steps.pkg.outputs.version }}
+      published: ${{ steps.check_pypi.outputs.publish }}
+
     environment:
       name: pypi
       url: https://pypi.org/p/pyganizer
@@ -47,63 +51,29 @@ jobs:
             echo "publish=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Extract changelog
-        if: steps.check_pypi.outputs.publish == 'true'
-        id: changelog
-        run: |
-          VERSION=${{ steps.pkg.outputs.version }}
-
-          NOTES=$(awk "
-            /^## \[${VERSION}\]/ { found=1; next }
-            /^## \[/ { if(found) exit }
-            found { print }
-          " CHANGELOG.md)
-
-          if [ -z "$NOTES" ]; then
-            NOTES="Released version ${VERSION}"
-          fi
-
-          echo "notes<<EOF" >> $GITHUB_OUTPUT
-          echo "$NOTES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
       - name: Build release distributions
         if: steps.check_pypi.outputs.publish == 'true'
         run: |
           python -m pip install uv
           python -m uv build
 
-      - name: Tag version
-        if: steps.check_pypi.outputs.publish == 'true'
-        run: |
-          VERSION=${{ steps.pkg.outputs.version }}
-          if git rev-parse "$VERSION" >/dev/null 2>&1 || git ls-remote --tags origin | grep -q "refs/tags/$VERSION$"; then
-            echo "Tag $VERSION already exists, skipping"
-            exit 0
-          fi
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-          git tag $VERSION
-          git push origin $VERSION
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create GitHub release
-        if: steps.check_pypi.outputs.publish == 'true'
-        run: |
-          VERSION=${{ steps.pkg.outputs.version }}
-          # Delete stale release from a previous failed run
-          gh release delete "$VERSION" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$VERSION" \
-            --title "v${VERSION}" \
-            --notes "${{ steps.changelog.outputs.notes }}" \
-            --latest \
-            dist/*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Publish to PyPI
         if: steps.check_pypi.outputs.publish == 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
+
+      - name: Upload release distributions
+        if: steps.check_pypi.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-distributions
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    uses: ./.github/workflows/github-release.yml
+    with:
+      version: ${{ needs.publish.outputs.version }}

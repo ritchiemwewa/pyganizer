@@ -1,11 +1,11 @@
-# Google Issue Tracker API reference
+# Google Issue Tracker API
 
 pyGanizer reads public Google Issue Tracker issues through the JSON API at
 `https://issuetracker.google.com/action`. It sends requests without cookies
 or authentication tokens.
 
 This reference records the request formats and response fields found through
-browser traffic and API tests. {doc}`AUDIT.md <audit>` contains further
+browser traffic and API tests. {doc}`AUDIT.md <api_audit>` contains further
 observations and marks which were tested.
 
 ## Requests and headers
@@ -192,7 +192,7 @@ The client requests updates newest first, with 1100 updates per page by default:
 ```
 
 The page token is omitted on the first page. The API also accepts this format,
-tested in {doc}`AUDIT.md <audit>`:
+tested in {doc}`AUDIT.md <api_audit>`:
 
 ```text
 [ISSUE_ID, SORT_ORDER, PAGE_SIZE, PAGE_TOKEN, UNKNOWN_FLAG]
@@ -305,7 +305,7 @@ GET /action/yes
 ```
 
 This endpoint returns `yes` as `text/plain`, without a JSON prefix or
-request body. The recorded checks in {doc}`AUDIT.md <audit>` cover 13
+request body. The recorded checks in {doc}`AUDIT.md <api_audit>` cover 13
 domains.
 
 The client exposes this as `echo()`. It strips whitespace from a successful

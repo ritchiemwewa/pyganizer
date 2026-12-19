@@ -1,4 +1,4 @@
-# Authenticated API audit
+# API Audit (Authenticated)
 
 These audits come from browser traffic captured with mitmproxy while signed in to `issuetracker.google.com`. Some endpoints also work without authentication.
 

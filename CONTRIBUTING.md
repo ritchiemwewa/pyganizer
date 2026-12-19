@@ -135,12 +135,12 @@ version in `pyproject.toml`. The two must match.
 ## [2.2.0] - 2026-08-12
 
 ### Added
-- an _Attachment_ model for issue update attachments
+- an `Attachment` model for issue update attachments
 ```
 
 Group entries under `Added`, `Changed`, `Fixed`, or `Removed`. Write what a
-user gets, not what you did to the source. Italicise identifiers with
-underscores, as the existing entries do.
+user gets, not what you did to the source. Format identifiers as inline code
+with backticks, as the existing entries do.
 
 If you are unsure between minor and major, say so in the pull request and pick
 the larger one.

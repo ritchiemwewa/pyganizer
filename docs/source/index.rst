@@ -30,5 +30,6 @@ Quick Start
 
    installation
    usage
-   api
-   audit
+   api_reference
+   api_audit
+   changelog

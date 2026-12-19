@@ -5,13 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-20
+
+### Added
+
+- Changelog page on the documentation site.
+
+### Changed
+
+- GitHub releases run in a separate workflow after a successful PyPI publish
+  and attach the same built packages.
+- Documentation includes the source API reference, API audit, and changelog
+  directly, replacing symlinks and copied text.
+- API documentation pages are named `api_reference` and `api_audit`.
+- Changelog identifiers now use backticks (intead of underscores) for inline code.
+
+### Fixed
+
+- Preserve backticks and shell expressions in GitHub release notes.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
 
-- Install the CLI and its Polars and Rich dependencies with _pyganizer[cli]_.
+- Install the CLI and its Polars and Rich dependencies with `pyganizer[cli]`.
   The base install requires only HTTPX.
-- _issue_updates()_ accepts _per_page_ and _page_token_ for pagination.
+- `issue_updates()` accepts `per_page` and `page_token` for pagination.
 
 ### Changed
 
@@ -23,53 +42,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - CLI connection failures and failed health checks return a nonzero exit status.
-- Search rejects negative _--limit_ values.
+- Search rejects negative `--limit` values.
 
 ## [3.1.0] - 2026-09-28
 
 ### Added
 
-- _--no-pager_ prints results straight to the terminal instead of paging them.
-- _-r/--raw_ also applies to _issue_, _issues_, and _comments_.
+- `--no-pager` prints results straight to the terminal instead of paging them.
+- `-r/--raw` also applies to `issue`, `issues`, and `comments`.
 
 ### Changed
 
-- _issue_ prints as a two-column table, one row per field. _comments_ prints
+- `issue` prints as a two-column table, one row per field. `comments` prints
   as a table.
-- Empty values show as a dimmed _-_ in tables.
+- Empty values show as a dimmed `-` in tables.
 
 ## [3.0.0] - 2026-09-27
 
 ### Added
 
-- _-p/--proxy URL_ routes every request through a proxy. Without it, the
-  _HTTP_PROXY_ and _HTTPS_PROXY_ environment variables are honoured. The
-  library takes the same value as _Bugpipe(proxy=...)_.
-- _-r/--raw_ prints _search_ and _issues_ results as their dataclasses instead
+- `-p/--proxy URL` routes every request through a proxy. Without it, the
+  `HTTP_PROXY` and `HTTPS_PROXY` environment variables are honoured. The
+  library takes the same value as `Bugpipe(proxy=...)`.
+- `-r/--raw` prints `search` and `issues` results as their dataclasses instead
   of a table.
-- _trackers_ prints as a table.
+- `trackers` prints as a table.
 - The startup line lists the options you set to something other than their
   default.
 
 ### Changed
 
 - Renamed the project to Bugpipe. This will apply everywhere.
-- The library is synchronous. Use _with Bugpipe() as client:_ and call methods
-  directly; there is no _async_ or _await_.
-- _-t/--tracker_ belongs to _search_ and goes after the query:
-  _bugpipe search "status:open" -t chromium_. It takes the slugs listed by
-  _bugpipe trackers_ (_chromium_, not _Chromium_).
-- _-e/--export_ belongs to _search_, _issue_, _issues_, and _comments_, and
+- The library is synchronous. Use `with Bugpipe() as client:` and call methods
+  directly; there is no `async` or `await`.
+- `-t/--tracker` belongs to `search` and goes after the query:
+  `bugpipe search "status:open" -t chromium`. It takes the slugs listed by
+  `bugpipe trackers` (`chromium`, not `Chromium`).
+- `-e/--export` belongs to `search`, `issue`, `issues`, and `comments`, and
   goes after the command.
-- _--timeout_ has the short form _-t_.
+- `--timeout` has the short form `-t`.
 
 ### Removed
 
-- _--debug_.
+- `--debug`.
 
 ### Fixed
 
-- _-t/--tracker_ returned a 400 error for every value. The tracker names the
+- `-t/--tracker` returned a 400 error for every value. The tracker names the
   flag accepted were not what the tracker expected.
 
 
@@ -77,7 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- _search_ and _issues_ print their results as a table.
+- `search` and `issues` print their results as a table.
 
 ## [2.2.0] - 2026-09-22
 
@@ -88,24 +107,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The CLI installs with the library. The _cli_ extra is gone and _rich_ is a
+- The CLI installs with the library. The `cli` extra is gone and `rich` is a
   core dependency.
-- _FINDINGS.md_ is now _AUDIT.md_, rewritten with a tested/untested status for
+- `FINDINGS.md` is now `AUDIT.md`, rewritten with a tested/untested status for
   each recorded endpoint.
 
 ## [2.1.1] - 2026-08-05
 
 ### Added
 
-- _CONTRIBUTING.md_, covering formatting, docstrings, the API reference, and
+- `CONTRIBUTING.md`, covering formatting, docstrings, the API reference, and
   how to pick a version for your own changelog entry.
 
 ### Changed
 
 - Tests now run on every pull request, not only on the nightly schedule.
-- CI runs Python 3.13 and 3.14, matching the _requires-python_ floor.
+- CI runs Python 3.13 and 3.14, matching the `requires-python` floor.
 - A new push to a pull request cancels the run still going for the old commit.
-- Formatted _parser.py_ and _test_parser.py_ with black.
+- Formatted `parser.py` and `test_parser.py` with black.
 
 ### Removed
 
@@ -113,8 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.1.0] - 2026-08-05
 ### Added
-- an _Attachment_ model for issue update attachments
-- _AttachmentRestriction_ values for no restriction, restricted, and restricted+
+- an `Attachment` model for issue update attachments
+- `AttachmentRestriction` values for no restriction, restricted, and restricted+
 - regression coverage for deleted and restricted attachments
 - support deleted attachments with a nullable file size
 
@@ -122,28 +141,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- _to_dict()_, _to_json()_, and _to_csv()_ on every model, and on the list a
-  read hands back: _issue.to_json("issue.json")_, _issues.to_csv("issues.csv")_.
+- `to_dict()`, `to_json()`, and `to_csv()` on every model, and on the list a
+  read hands back: `issue.to_json("issue.json")`, `issues.to_csv("issues.csv")`.
   Each write returns the path and makes missing parent directories.
 
 ### Changed
 
 - Results now print as their dataclasses through the pager, every field the
   tracker sent, rather than as a table of chosen columns. Enums read as their
-  names (_FIXED_, _P1_) and timestamps in ISO form.
-- _-e/--export_ writes every field, and is handled by the models themselves.
+  names (`FIXED`, `P1`) and timestamps in ISO form.
+- `-e/--export` writes every field, and is handled by the models themselves.
 
 ### Removed
 
-- _-f/--fields_ and _-F/--all-fields_: all fields are shown, so there are no
+- `-f/--fields` and `-F/--all-fields`: all fields are shown, so there are no
   extra ones to ask for.
-- HTML export: _-e/--export_ takes _csv_ and _json_.
+- HTML export: `-e/--export` takes `csv` and `json`.
 
 ## [1.10.0] - 2026-06-16
 
 ### Added
 
-- _Comment.created_at_: a comment's original post time.
+- `Comment.created_at`: a comment's original post time.
 
 ### Changed
 
@@ -152,69 +171,69 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- _Comment.is_edited_ now detects author self-edits.
+- `Comment.is_edited` now detects author self-edits.
 
 ### Removed
 
 - GTK GUI
-- _--pager_ option: output will be pages by default
+- `--pager` option: output will be pages by default
 
 ## [1.9.0] - 2026-06-01
 
 ### Added
 
-- _-p/--pager_: page rendered issues and comments through the system pager
-  (e.g. _less -R_). Only engages on a TTY; otherwise it prints a notice and
+- `-p/--pager`: page rendered issues and comments through the system pager
+  (e.g. `less -R`). Only engages on a TTY; otherwise it prints a notice and
   shows the output unpaged.
-- **GTK4 GUI**: new desktop frontend at _buganize.gui_. Search the Issue
+- **GTK4 GUI**: new desktop frontend at `buganize.gui`. Search the Issue
   Tracker from a native window with reorderable columns, per-page navigation,
   per-tracker icons, and right-click export to JSON, CSV, or HTML. Launch with
-  _python -m buganize.gui_ or use the _gui.sh_ helper on Nix.
+  `python -m buganize.gui` or use the `gui.sh` helper on Nix.
 - **Per-tracker icons**: each tracker now ships with its branded SVG, shown
   next to the name in the GUI tracker selector and on the window header.
-- **Desktop entry installer**: _python -m buganize.gui --install-desktop_
-  drops a _.desktop_ file plus icon symlink into _~/.local/share/_ so the app
+- **Desktop entry installer**: `python -m buganize.gui --install-desktop`
+  drops a `.desktop` file plus icon symlink into `~/.local/share/` so the app
   shows up in your launcher.
-- **TRACKERS slug field**: each entry now carries an explicit _slug_
-  (URL-safe identifier) alongside the display _name_, so e.g.
-  _{"id": 157, "slug": "chromium", "name": "Chromium",
-  "url": "https://issues.chromium.org"}_.
-- **Helper scripts**: _cli.sh_ and _gui.sh_ for one-shot launches inside
-  the project's _nix-shell_.
+- **TRACKERS slug field**: each entry now carries an explicit `slug`
+  (URL-safe identifier) alongside the display `name`, so e.g.
+  `{"id": 157, "slug": "chromium", "name": "Chromium",
+  "url": "https://issues.chromium.org"}`.
+- **Helper scripts**: `cli.sh` and `gui.sh` for one-shot launches inside
+  the project's `nix-shell`.
 - Sphinx-style docstrings across the public and internal surface of
-  _buganize.api_ and _buganize.gui_.
+  `buganize.api` and `buganize.gui`.
 
 ### Changed
 
-- _TRACKERS_ entries gained a _slug_ key and the existing _name_ key is now
+- `TRACKERS` entries gained a `slug` key and the existing `name` key is now
   the human-readable display name. Code passing tracker slugs (e.g.
-  _"chromium"_) to _Buganize(trackers=...)_ keeps working, the lookup
-  resolves slugs to IDs. Code reading _tracker["name"]_ now receives the
-  display name (_"Chromium"_) rather than the slug.
-- _shell.nix_ extended with the GTK4 runtime, _gtk4_, _libadwaita_,
-  _pygobject3_, _gobject-introspection_, _gdk-pixbuf_, _cairo_,
-  _pkg-config_.
+  `"chromium"`) to `Buganize(trackers=...)` keeps working, the lookup
+  resolves slugs to IDs. Code reading `tracker["name"]` now receives the
+  display name (`"Chromium"`) rather than the slug.
+- `shell.nix` extended with the GTK4 runtime, `gtk4`, `libadwaita`,
+  `pygobject3`, `gobject-introspection`, `gdk-pixbuf`, `cairo`,
+  `pkg-config`.
 
 ## [1.8.0] - 2026-05-15
 
 ### Added
 
-- _Issue.last_activity_at_: timestamp of the last substantive update (comment or
+- `Issue.last_activity_at`: timestamp of the last substantive update (comment or
   meaningful field change), excluding the automated metadata churn that bumps
-  _modified_at_. Available as the _last_activity_ CLI field.
-- _Comment.last_editor_ and _Comment.is_edited_: last person to edit a comment,
+  `modified_at`. Available as the `last_activity` CLI field.
+- `Comment.last_editor` and `Comment.is_edited`: last person to edit a comment,
   and whether it was edited since posting.
-- _buganize echo_: standalone command that pings the backend and prints
-  _✔ echo: yes_ when reachable and healthy or _✘ echo: no_ when unreachable
+- `buganize echo`: standalone command that pings the backend and prints
+  `✔ echo: yes` when reachable and healthy or `✘ echo: no` when unreachable
   or erroring.
 
 ### Changed
 
-- _Buganize.is_healthy()_ replaced by _Buganize.echo()_, which returns the raw
-  backend response (_"yes"_ when healthy, _"no"_ when unreachable) instead of a
+- `Buganize.is_healthy()` replaced by `Buganize.echo()`, which returns the raw
+  backend response (`"yes"` when healthy, `"no"` when unreachable) instead of a
   bool.
 - The implicit pre-flight health check that ran before every command has been
-  removed; use _buganize echo_ to check connectivity.
+  removed; use `buganize echo` to check connectivity.
 - Minor changes
 
 ## [1.7.1] - 2026-04-11
@@ -225,42 +244,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Renamed _output_handler.py_ to _output.py_
-- Append _Output_ to all classes of _output.py_ for clarity
+- Renamed `output_handler.py` to `output.py`
+- Append `Output` to all classes of `output.py` for clarity
 - Seaparate installation docs from main README file
 
 ## [1.7.0] - 2026-04-01
 
 ### Added
 
-- **HTML export**: _buganize search … -e html_ writes a styled HTML table with a row index column
+- **HTML export**: `buganize search … -e html` writes a styled HTML table with a row index column
 
 ### Changed
 
-- **Feature-gated CLI**: _rich_ is no longer a core dependency. Install the CLI with _pip install buganize[cli]_;
+- **Feature-gated CLI**: `rich` is no longer a core dependency. Install the CLI with `pip install buganize[cli]`;
 
 ## [1.6.0] - 2026-03-28
 
 ### Added
 
-- _Buganize.is_healthy()_: checks if the Buganizer backend is reachable via _/action/yes_
+- `Buganize.is_healthy()`: checks if the Buganizer backend is reachable via `/action/yes`
 - Health check runs automatically in the CLI before each command
-- _CommentsResult_ dataclass with _comments_, _total_count_, _next_page_token_, and _has_more_
-- API reference now documents the _/listComments_ endpoint, _/action/yes_ health check, and the extended _/updates_
+- `CommentsResult` dataclass with `comments`, `total_count`, `next_page_token`, and `has_more`
+- API reference now documents the `/listComments` endpoint, `/action/yes` health check, and the extended `/updates`
   request format with sort order
 
 ### Changed
 
-- _Buganize.comments()_ now uses the dedicated _/listComments_ endpoint instead of filtering _/updates_
-- _Buganize.comments()_ returns _CommentsResult_ instead of _list[Comment]_, with support for sort order ("ASC"/"DESC"),
+- `Buganize.comments()` now uses the dedicated `/listComments` endpoint instead of filtering `/updates`
+- `Buganize.comments()` returns `CommentsResult` instead of `list[Comment]`, with support for sort order ("ASC"/"DESC"),
   page size (max 500), and pagination
 - Updated API reference: new endpoints, response shapes, and corrected limitations
 
 ### Fixed
 
-- _Buganize.issue()_ now returns the issue body/description by passing _detail_level=2_ to the _getIssue_ endpoint.
-  Previously the body was always _None_ because the flag was set to _1_
-- Removed deprecation warning from _Buganize.issue()_, as it's now fully functional and the preferred way to fetch a
+- `Buganize.issue()` now returns the issue body/description by passing `detail_level=2` to the `getIssue` endpoint.
+  Previously the body was always `None` because the flag was set to `1`
+- Removed deprecation warning from `Buganize.issue()`, as it's now fully functional and the preferred way to fetch a
   single issue
 
 ## [1.5.4] - 2026-03-25
@@ -279,7 +298,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Nix shell support (_shell.nix_)
+- Nix shell support (`shell.nix`)
 
 ### Fixed
 
