@@ -52,7 +52,7 @@ cli = [
 ]
 
 [project.urls]
-Changelog = "https://github.com/ritchiemwewa/pyganizer/blob/master/CHANGELOG.md"
+Changelog = "https://pyganizer.mwewa.org/en/latest/changelog.html"
 Documentation = "https://pyganizer.mwewa.org"
 Repository = "https://github.com/ritchiemwewa/pyganizer"
 
