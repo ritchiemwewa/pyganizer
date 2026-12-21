@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
 authors = [
-    { name = "Ritchie Mwewa", email = "pypi@mwewa.org" },
+    { name = "Ritchie Mwewa", email = "pypi@ritchiemwewa.com" },
 ]
 keywords = [
     "buganizer",
@@ -52,8 +52,8 @@ cli = [
 ]
 
 [project.urls]
-Changelog = "https://pyganizer.mwewa.org/en/latest/changelog.html"
-Documentation = "https://pyganizer.mwewa.org"
+Changelog = "https://pyganizer.ritchiemwewa.com/en/latest/changelog.html"
+Documentation = "https://pyganizer.ritchiemwewa.com"
 Repository = "https://github.com/ritchiemwewa/pyganizer"
 
 [project.scripts]
