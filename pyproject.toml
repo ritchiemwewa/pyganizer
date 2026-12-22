@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
 authors = [
-    { name = "Ritchie Mwewa", email = "pypi@ritchiemwewa.com" },
+    { name = "Ritchie Mwewa", email = "me+pypi@ritchiemwewa.com" },
 ]
 keywords = [
     "buganizer",
