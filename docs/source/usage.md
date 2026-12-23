@@ -188,7 +188,7 @@ pyganizer comments 486077869
 
 Use `-e/--export` with `search`, `issue`, `issues`, or `comments` to write
 JSON, NDJSON, Parquet, Avro, or Feather files. Repeat the flag to write
-multiple formats. Files have timestamped names in the current directory.
+multiple formats. Files have timestamped names in `~/pyganizer`.
 
 ```bash
 pyganizer search "status:open" -l 50 -e ndjson -e parquet

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import enum
 import json
+import time
 import typing as t
 from contextlib import nullcontext
 from dataclasses import asdict, fields
@@ -136,32 +137,35 @@ def printer(
 
 
 def writer(
-    *, output: Issue | Comment | list[Issue] | list[Comment], formats: list[str]
+    *, output: Issue | Comment | list[Issue] | list[Comment], file_formats: list[str]
 ) -> None:
     """
-    Write results to timestamped files in the current directory.
+    Write results to timestamped files in ``~/pyganizer``.
 
     :param output: A single result or a list of results.
-    :param formats: Output formats chosen from :data:`EXPORT_FORMATS`.
+    :param file_formats: Output formats chosen from :data:`EXPORT_FORMATS`.
     """
 
     if not output:
         return
 
     records = output if isinstance(output, list) else [output]
-    frame = to_dataframe(
+    dataframe = to_dataframe(
         rows=[asdict(obj=record) for record in records], record=records[0]
     )
-    base = f"pyganizer-{datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')}"
-    for fmt in formats:
-        file_writer = FILE_WRITERS.get(fmt)
+    timestamp = int(time.time())
+    parent_dir = Path().home() / "pyganizer"
+    parent_dir.mkdir(parents=True, exist_ok=True)
+
+    for file_format in file_formats:
+        file_writer = FILE_WRITERS.get(file_format)
         if file_writer is None:
-            continue
-        path = Path(f"{base}.{fmt}")
-        file_writer(frame, file=path)
+            raise ValueError(f"Unsupported file format: {file_format}")
+        path = parent_dir / f"pyganizer-{timestamp}.{file_format}"
+        file_writer(dataframe, file=path)
         size = filesize.decimal(size=path.stat().st_size)
         console.print(
-            f"{OK} Wrote {size} of {fmt.upper()} to [link={path.resolve().as_uri()}]{path}[/link]"
+            f"{OK} Wrote {size} of {file_format.upper()} results to [link={path.resolve().as_uri()}]{path}[/link]"
         )
 
 

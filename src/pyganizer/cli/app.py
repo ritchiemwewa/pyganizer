@@ -190,7 +190,7 @@ def search(client: Pyganizer, args: argparse.Namespace, status: Status):
     output.printer(output=issues, as_raw=args.raw, no_pager=args.no_pager)
 
     if args.export:
-        output.writer(output=issues, formats=args.export)
+        output.writer(output=issues, file_formats=args.export)
 
     if result.has_more:
         console.log(
@@ -214,7 +214,7 @@ def issue(client: Pyganizer, args: argparse.Namespace, status: Status):
     status.stop()
     output.printer(output=issue, as_raw=args.raw, no_pager=args.no_pager)
     if args.export:
-        output.writer(output=issue, formats=args.export)
+        output.writer(output=issue, file_formats=args.export)
 
 
 def issues(client: Pyganizer, args: argparse.Namespace, status: Status):
@@ -233,7 +233,7 @@ def issues(client: Pyganizer, args: argparse.Namespace, status: Status):
     status.stop()
     output.printer(output=issues, as_raw=args.raw, no_pager=args.no_pager)
     if args.export:
-        output.writer(output=issues, formats=args.export)
+        output.writer(output=issues, file_formats=args.export)
 
 
 def comments(client: Pyganizer, args: argparse.Namespace, status: Status):
@@ -254,7 +254,7 @@ def comments(client: Pyganizer, args: argparse.Namespace, status: Status):
     console.print(f"Issue #{issue_id} — {len(result.comments)} comments\n")
     output.printer(output=result.comments, as_raw=args.raw, no_pager=args.no_pager)
     if args.export:
-        output.writer(output=result.comments, formats=args.export)
+        output.writer(output=result.comments, file_formats=args.export)
 
 
 # noinspection PyUnusedLocal
